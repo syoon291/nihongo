@@ -13,7 +13,7 @@ GitHub Pages, published by the `Pages` GitHub Actions workflow (`.github/workflo
 
 ## Build
 
-No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), copies an explicit list of app files (`index.html`, `app.js`, `styles.css`, `sw.js`, `content.json`, `manifest.webmanifest`, `icons/`) into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
+No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), runs the unit tests, copies an explicit list of app files (`index.html`, `app.js`, `account.js`, `account-view.js`, `account-config.js`, `styles.css`, `sw.js`, `content.json`, `manifest.webmanifest`, `icons/`) into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
 
 A new file the app loads must be added to that copy step. The fast check fails when a file `sw.js` precaches is missing from it.
 
@@ -31,10 +31,10 @@ Learner progress is in each device's `localStorage` and is untouched by deploys.
 
 ## Environment
 
-No env vars, secrets or backend.
+No env vars or secrets. The account backend is the owner's shared Supabase project (repo `syoon291/backend`); its address and publishable key are public and live in `account-config.js` ([accounts.md](accounts.md)). Pointing the app elsewhere, or turning accounts off, is `scripts/set-account.mjs` in a PR. Each learner's progress on the device is untouched by deploys; their account copy follows the backend's own backups.
 
 ## CI/CD
 
-The `Pages` workflow is the only CI. On a pull request it runs the build job (check + site artifact) without deploying, so a broken check shows on the PR. On `main` it builds and deploys; a deploy in progress is never cancelled by a newer push.
+The `Pages` workflow is the only CI. On a pull request it runs the build job (check, unit tests, site artifact) without deploying, so a broken check shows on the PR. On `main` it builds and deploys; a deploy in progress is never cancelled by a newer push.
 
 [Back to Architecture](architecture.md)

@@ -1,5 +1,5 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-12-02",
   "stacks": [
     {
       "name": "check",
@@ -8,11 +8,49 @@
       "tier": "fast",
       "ci": "pr",
       "testCommand": "node scripts/check.mjs",
-      "inputs": ["app.js", "sw.js", "content.json", "index.html", "styles.css", "manifest.webmanifest", "icons/**", "scripts/**", ".github/workflows/pages.yml", ".claude/test-manifest.json"]
+      "inputs": [
+        "app.js",
+        "account.js",
+        "account-view.js",
+        "account-config.js",
+        "sw.js",
+        "content.json",
+        "index.html",
+        "styles.css",
+        "manifest.webmanifest",
+        "icons/**",
+        "scripts/**",
+        ".github/workflows/pages.yml",
+        ".claude/test-manifest.json"
+      ]
+    },
+    {
+      "name": "unit",
+      "dir": ".",
+      "runner": "node",
+      "tier": "fast",
+      "ci": "pr",
+      "testCommand": "node --test tests/*.test.mjs",
+      "inputs": [
+        "account.js",
+        "scripts/account-rules.mjs",
+        "tests/**"
+      ]
     }
   ],
-  "ports": { "default": 8000 },
-  "devServer": { "command": "python3 -m http.server {port}", "port": "{port}", "baseUrl": "http://localhost:{port}" },
-  "routes": { "key": ["/"], "skip": [] },
-  "notes": "No build, no dependencies, no backend: a fresh worktree needs no setup. The app is one page; its sections (Home, Learn, Review, Speak, Real life) are tabs in the bottom bar, not URLs; listening practice opens from the Learn tab. Progress lives in the browser's localStorage under the key nihongo.v1, so a browser test starts from an empty profile. The service worker registers only over https, so it never runs on localhost. Audio is the browser's Japanese speech voice: a headless browser usually has none, which the app handles (no sound, a hint in Settings). CI is the Pages workflow (.github/workflows/pages.yml): it runs this same check on every PR and on main before deploying."
+  "ports": {
+    "default": 8000
+  },
+  "devServer": {
+    "command": "python3 -m http.server {port}",
+    "port": "{port}",
+    "baseUrl": "http://localhost:{port}"
+  },
+  "routes": {
+    "key": [
+      "/"
+    ],
+    "skip": []
+  },
+  "notes": "No build and no dependencies: a fresh worktree needs no setup. The app is one page; its sections (Home, Learn, Review, Speak, Real life) are tabs in the bottom bar, not URLs; listening practice opens from the Learn tab. Progress lives in the browser's localStorage under the key nihongo.v1 (the account sign-in under nihongo.account, the device id under nihongo.device), so a browser test starts from an empty profile. Accounts: the Account panel on Home talks to the owner's Supabase project (account-config.js); a browser test must never sign in for real: mock the project's origin (POST /auth/v1/otp, /auth/v1/verify, GET /rest/v1/records, POST /rest/v1/rpc/push). The service worker registers only over https, so it never runs on localhost. Audio is the browser's Japanese speech voice: a headless browser usually has none, which the app handles (no sound, a hint in Settings). CI is the Pages workflow (.github/workflows/pages.yml): it runs the check and the unit tests on every PR and on main before deploying."
 }

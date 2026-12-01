@@ -27,11 +27,13 @@ jobs:
           node-version: 20
       - name: Check
         run: node scripts/check.mjs
+      - name: Unit tests
+        run: node --test tests/*.test.mjs
       - name: Stage the site
         # Only the app ships: docs, scripts and repo tooling stay out of the public site.
         run: |
           mkdir _site
-          cp -R index.html app.js styles.css sw.js content.json manifest.webmanifest icons _site/
+          cp -R index.html app.js account.js account-view.js account-config.js styles.css sw.js content.json manifest.webmanifest icons _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

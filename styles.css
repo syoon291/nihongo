@@ -156,7 +156,7 @@ h3 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
 
 /* ---------- forms ---------- */
 label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-input[type=text], input[type=number], textarea, select {
+input[type=text], input[type=email], input[type=number], textarea, select {
   width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--surface); font-size: 16px;
 }
@@ -170,6 +170,23 @@ details.card summary::after { content: "+"; float: right; color: var(--muted); }
 details.card[open] summary::after { content: "–"; }
 .empty { text-align: center; padding: 30px 16px; color: var(--muted); }
 .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
+
+/* ---------- account ---------- */
+label.check { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; margin: 0; }
+label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--accent); }
+.msg { margin: 0; font-size: 14px; color: var(--muted); }
+.msg:empty { display: none; }
+.msg.good { color: var(--good); }
+.msg.bad { color: var(--accent); }
+.facts { margin: 0; display: grid; gap: 6px; }
+.facts div { display: flex; gap: 10px; justify-content: space-between; font-size: 14px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.privacy { font-size: 14px; color: var(--muted); }
+.privacy summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.privacy ul { margin: 8px 0 0; padding-left: 18px; }
+.privacy li + li { margin-top: 6px; }
+.btn.danger { color: var(--accent); }
 
 /* ---------- tab bar ---------- */
 .tabs {

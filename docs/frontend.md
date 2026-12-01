@@ -13,7 +13,7 @@ The whole app is `app.js`, rendered into the one `<main id="view">` element of `
 
 | Tab | What it does |
 |-----|--------------|
-| Home | Greeting by time of day, due count, a "Learn next" button for the first unfinished batch, stats (due today, learned, new today), speaking-phrase progress bar, a 7-day activity chart, and the Settings & backup panel |
+| Home | Greeting by time of day, due count, a "Learn next" button for the first unfinished batch, stats (due today, learned, new today), speaking-phrase progress bar, a 7-day activity chart, the Settings & backup panel, and the Account panel ([accounts.md](accounts.md)) |
 | Learn | Batch list with progress and a speak/listen tag; listen batches also have a Practice button, and a Listening practice card below the list starts a session of up to 15 learned listen words (needs at least 2). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
 | Practice (from Learn) | Listening practice for listen words. The word plays, the learner picks its meaning from four choices (distractors from the same batch first, then any listen word). Right turns green, a wrong pick red, the romaji appears, and a wrong pick replays the word; a missed word comes back once at the end. Never touches review cards; each pick counts as activity (`practiced`). Without a Japanese voice the romaji shows up front instead. The Learn tab stays highlighted |
 | Review | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
@@ -28,13 +28,17 @@ One object, saved as JSON in `localStorage` under the key `nihongo.v1` after eve
 
 | Field | Shape | Meaning |
 |-------|-------|---------|
-| `cards` | id → `{ reps, ease, interval, due, lapses, learnedAt }` | One entry per card in review. Ids are content item ids, or `c-<id>` for a caught word |
-| `activity` | day → `{ reviews, learned, spoken, used, practiced }` | Daily counters; drive the streak and the weekly chart |
-| `used` | `[{ id, day, note }]` | Real-life use log |
-| `catches` | `[{ id, romaji, english, note, day, inReview }]` | Caught words; `id` is a timestamp |
-| `settings` | `{ newPerDay, direction, rate, voice }` | Defaults: 20 per day, `listen`, rate 0.9, automatic voice |
+| `cards` | id → `{ reps, ease, interval, due, lapses, learnedAt, at }` | One entry per card in review. Ids are content item ids, or `c-<id>` for a caught word |
+| `activity` | day → `{ reviews, learned, spoken, used, practiced, at }` | This device's daily counters; with `others`, drive the streak, the weekly chart and "new today" |
+| `others` | device → day → counters | Other devices' daily counters, from the account ([accounts.md](accounts.md)) |
+| `used` | `[{ id, day, note, key, at }]` | Real-life use log |
+| `catches` | `[{ id, romaji, english, note, day, inReview, at }]` | Caught words; `id` is a timestamp |
+| `settings` | `{ newPerDay, direction, rate, voice }` | Defaults: 20 per day, `listen`, rate 0.9, automatic voice; `settingsAt` is when a synced one last changed |
+| `deleted` | `"<store>\0<key>"` → ms | Deletes, so they reach the account |
 
-Loading merges saved state over a blank one, so new fields get defaults without a migration. Dates are local-time `YYYY-MM-DD` strings. The streak counts consecutive active days and does not break until a whole day passes with no activity.
+`at` is the time of a record's last change (ms), what the account sync compares. The sign-in lives under `nihongo.account` and the device id under `nihongo.device`, outside this object.
+
+Loading (and importing) merges saved state over a blank one (`normalize`), so new fields get defaults without a migration; a use logged before accounts gets a `key`. Dates are local-time `YYYY-MM-DD` strings. The streak counts consecutive active days and does not break until a whole day passes with no activity.
 
 Transient per-tab state (the current queue, position, phase) lives in a `session` variable and is dropped on every tab switch.
 
@@ -64,10 +68,10 @@ On iPhone a better voice comes from Settings → Accessibility → Spoken Conten
 
 ## Backup
 
-Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (or a bare state object with `cards`), confirms, and replaces this device's progress. Reset erases everything after a confirm.
+Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (or a bare state object with `cards`), confirms, and replaces this device's progress. Reset erases everything on this device after a confirm (a signed-in device's account keeps its copy).
 
 ## API integration
 
-None. The only network request the app makes is for `content.json` (and the app files themselves).
+Besides `content.json` and the app files, only the account sync talks to a server: the owner's Supabase project, from `account.js` only. See [accounts.md](accounts.md).
 
 [Back to Architecture](architecture.md)

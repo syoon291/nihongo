@@ -1,5 +1,7 @@
 // Nihongo Ears: a personal Japanese speaking & listening trainer.
-// Everything lives in this browser (localStorage). No accounts, no server.
+// Progress lives in this browser (localStorage). Signing in to an account
+// (account-view.js) also keeps a copy there, synced record by record.
+import { setAccountHooks, accountsOn, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
@@ -17,27 +19,64 @@ const blank = () => ({
   used: [],         // { id, day, note }
   catches: [],      // { id, romaji, english, note, day, inReview }
   settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "" },
+  settingsAt: 0,    // when a synced setting last changed (ms)
+  others: {},       // device -> day -> activity: other devices' counts, from the account
+  deleted: {},      // "<store>\0<key>" -> ms: deletes, so they reach the account and other devices
 });
+// Every record carries `at`, the time of its last change (ms), so the account
+// sync can keep the newer change. Progress from before that has none.
 
+// This browser's id: activity is counted per device, so two phones add up.
+// Its own key, so a backup never carries it to another device.
+const DEVICE_KEY = "nihongo.device";
+function deviceId() {
+  let id = localStorage.getItem(DEVICE_KEY);
+  if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { localStorage.setItem(DEVICE_KEY, id); } catch {} }
+  return id;
+}
+const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
+
+// Saved or imported progress over a blank one, so new fields get defaults.
+function normalize(s) {
+  const b = blank();
+  const out = { ...b, ...s, settings: { ...b.settings, ...(s.settings || {}) } };
+  for (const k of ["cards", "activity", "others", "deleted"]) if (!out[k] || typeof out[k] !== "object" || Array.isArray(out[k])) out[k] = {};
+  for (const k of ["used", "catches"]) if (!Array.isArray(out[k])) out[k] = [];
+  // A use logged before accounts gets a key, so it can sync. The key comes from
+  // the entry itself, so loading or importing it again gives the same key.
+  out.used = out.used.filter((u) => u && typeof u === "object").map((u, i) => (u.key ? u : { ...u, key: `l-${u.day}-${u.id}-${i}` }));
+  return out;
+}
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return blank();
-    const s = JSON.parse(raw);
-    const b = blank();
-    return { ...b, ...s, settings: { ...b.settings, ...(s.settings || {}) } };
+    const parsed = JSON.parse(raw), s = normalize(parsed);
+    // Keep the keys given to uses logged before accounts (a failed write is fine: they are the same next time).
+    if (Array.isArray(parsed.used) && parsed.used.some((u) => u && !u.key)) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+    return s;
   } catch { return blank(); }
 }
 let state = load();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  try { localStorage.setItem(KEY, JSON.stringify(state)); markDirty(); }
   catch { toast("Couldn't save. Is private browsing on?"); }
 }
 function bump(field, n = 1) {
   const d = today();
   const a = (state.activity[d] ||= { reviews: 0, learned: 0, spoken: 0, used: 0, practiced: 0 });
   a[field] = (a[field] || 0) + n;
+  a.at = Date.now();
 }
+// A day's counts on every device (this one plus the account's other devices).
+const FIELDS = ["reviews", "learned", "spoken", "used", "practiced"];
+function dayCounts(day) {
+  const sum = Object.fromEntries(FIELDS.map((f) => [f, 0]));
+  for (const a of [state.activity[day], ...Object.values(state.others).map((days) => days[day])]) if (a) for (const f of FIELDS) sum[f] += Number(a[f]) || 0;
+  return sum;
+}
+const DELETED_SEP = "\u0000";
+const tombstone = (store, key) => { state.deleted[`${store}${DELETED_SEP}${key}`] = Date.now(); };
 
 // ------------------------------------------------------------------ content
 let batches = [];
@@ -99,15 +138,16 @@ function schedule(card, grade) {
     c.due = addDays(today(), c.interval);
   }
   c.ease = Math.max(1.3, c.ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
+  c.at = Date.now();
   return c;
 }
-const newCard = () => ({ reps: 0, ease: 2.5, interval: 0, due: today(), lapses: 0, learnedAt: today() });
+const newCard = () => ({ reps: 0, ease: 2.5, interval: 0, due: today(), lapses: 0, learnedAt: today(), at: Date.now() });
 const dueIds = () => Object.entries(state.cards).filter(([id, c]) => c.due <= today() && itemOf(id)).map(([id]) => id);
-const learnedToday = () => state.activity[today()]?.learned || 0;
+const learnedToday = () => dayCounts(today()).learned;
 
 function streak() {
   let n = 0, d = today();
-  const active = (k) => { const a = state.activity[k]; return a && (a.reviews || a.learned || a.spoken || a.used || a.practiced); };
+  const active = (k) => { const a = dayCounts(k); return a.reviews || a.learned || a.spoken || a.used || a.practiced; };
   if (!active(d)) d = addDays(d, -1); // today not started yet doesn't break the streak
   while (active(d)) { n++; d = addDays(d, -1); }
   return n;
@@ -163,7 +203,7 @@ function viewHome() {
   const due = dueIds().length;
   const nb = nextBatch();
   const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
-  const counts = days.map((d) => { const a = state.activity[d] || {}; return (a.reviews || 0) + (a.learned || 0) + (a.spoken || 0) + (a.practiced || 0); });
+  const counts = days.map((d) => { const a = dayCounts(d); return a.reviews + a.learned + a.spoken + a.practiced; });
   const max = Math.max(5, ...counts);
   const dow = (k) => ["S", "M", "T", "W", "T", "F", "S"][new Date(k + "T12:00:00").getDay()];
   const speakTotal = [...items.values()].filter((i) => i.list === "speak").length;
@@ -196,6 +236,7 @@ function viewHome() {
     </div>
 
     ${settingsHTML()}
+    ${accountHTML()}
   </div>`;
 }
 function greeting() {
@@ -233,7 +274,7 @@ function settingsHTML() {
         <span class="spacer"></span>
         <button class="btn sm ghost" data-reset style="color:var(--accent)">Reset all</button>
       </div>
-      <p class="small muted" style="margin:0">Progress is saved only on this device. Export now and then to keep a copy.</p>
+      <p class="small muted" style="margin:0">Progress is saved on this device${accountsOn() ? ", and in your account when you sign in (below)" : ""}. Export now and then to keep a copy.</p>
     </div>
   </details>`;
 }
@@ -469,8 +510,8 @@ function viewLife() {
   </form>
   ${state.catches.length ? `<ul class="list" style="margin-top:12px">${[...state.catches].reverse().map((c) => `
     <li><span class="t"><b>${esc(c.romaji)}</b><span>${esc(c.english || "meaning?")}${c.note ? ` · ${esc(c.note)}` : ""}</span></span>
-      ${c.inReview ? `<span class="tag good">in review</span>` : `<button class="btn sm" data-catch-review="${c.id}">Review it</button>`}
-      <button class="btn sm ghost" data-catch-del="${c.id}" aria-label="Delete ${esc(c.romaji)}">✕</button></li>`).join("")}</ul>` : ""}
+      ${c.inReview ? `<span class="tag good">in review</span>` : `<button class="btn sm" data-catch-review="${esc(c.id)}">Review it</button>`}
+      <button class="btn sm ghost" data-catch-del="${esc(c.id)}" aria-label="Delete ${esc(c.romaji)}">✕</button></li>`).join("")}</ul>` : ""}
 
   <h3>Used it today</h3>
   ${learnedSpeak.length ? `<ul class="list">${learnedSpeak.map((it) => `
@@ -478,7 +519,7 @@ function viewLife() {
       ${usedToday.has(it.id) ? `<span class="tag good">used ✓</span>` : `<button class="btn sm" data-used="${it.id}">Used it</button>`}</li>`).join("")}</ul>`
     : `<div class="card empty"><b>No phrases yet</b>Learn a speak batch, then come back after you try one out.</div>`}
 
-  ${recent.length ? `<h3>Recent</h3><ul class="list">${recent.map((u) => { const it = itemOf(u.id); return it ? `<li><span class="t"><b>${esc(it.romaji)}</b><span>${u.day}${u.note ? ` · ${esc(u.note)}` : ""}</span></span></li>` : ""; }).join("")}</ul>` : ""}`;
+  ${recent.length ? `<h3>Recent</h3><ul class="list">${recent.map((u) => { const it = itemOf(u.id); return it ? `<li><span class="t"><b>${esc(it.romaji)}</b><span>${esc(u.day)}${u.note ? ` · ${esc(u.note)}` : ""}</span></span></li>` : ""; }).join("")}</ul>` : ""}`;
 }
 
 // ------------------------------------------------------------------ events
@@ -492,6 +533,7 @@ $view.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
 
+  if (d.account) return handleAccountAct(d.account);
   if (d.go) return go(d.go);
   if (d.play) return speak(itemOf(d.play));
   if (d.learn) return startLearn(d.learn);
@@ -571,27 +613,28 @@ $view.addEventListener("click", (e) => {
 
   if (d.used) {
     const note = prompt("Any note? (optional, e.g. who / where)") ?? "";
-    state.used.push({ id: d.used, day: today(), note: note.trim() });
+    state.used.push({ id: d.used, day: today(), note: note.trim(), key: uid(), at: Date.now() });
     bump("used"); save(); render(); toast("Logged. Nice work using it for real.");
     return;
   }
   if (d.catchReview) {
     const c = state.catches.find((x) => String(x.id) === d.catchReview);
-    if (c) { c.inReview = true; state.cards[`c-${c.id}`] = newCard(); save(); render(); toast("Added to review."); }
+    if (c) { c.inReview = true; c.at = Date.now(); state.cards[`c-${c.id}`] = newCard(); save(); render(); toast("Added to review."); }
     return;
   }
   if (d.catchDel) {
     if (!confirm("Delete this word?")) return;
     state.catches = state.catches.filter((x) => String(x.id) !== d.catchDel);
-    delete state.cards[`c-${d.catchDel}`];
+    tombstone("catches", d.catchDel);
+    if (state.cards[`c-${d.catchDel}`]) { delete state.cards[`c-${d.catchDel}`]; tombstone("cards", `c-${d.catchDel}`); }
     save(); render(); return;
   }
 
-  if (d.setDir) { state.settings.direction = d.setDir; save(); render(); return; }
+  if (d.setDir) { state.settings.direction = d.setDir; state.settingsAt = Date.now(); save(); render(); return; }
   if ("testVoice" in d) { speak({ ja: "こんにちは。にほんご、がんばって！" }).then((ok) => { if (!ok) toast("No Japanese voice played. See the tip above."); }); return; }
   if ("export" in d) return exportBackup();
   if ("reset" in d) {
-    if (!confirm("Erase all progress on this device? Export a backup first if you want to keep it.")) return;
+    if (!confirm(`Erase all progress on this device? Export a backup first if you want to keep it.${resetNote()}`)) return;
     state = blank(); save(); go("home"); toast("Reset."); return;
   }
 });
@@ -603,19 +646,22 @@ $view.addEventListener("change", (e) => {
     state.settings[k] = k === "voice" ? el.value : Number(el.value) || blank().settings[k];
     if (k === "newPerDay") state.settings.newPerDay = Math.min(100, Math.max(1, Math.round(state.settings.newPerDay)));
     if (k === "voice") pickVoice();
+    else state.settingsAt = Date.now();
     save(); updateChrome();
   }
   if ("import" in el.dataset && el.files[0]) importBackup(el.files[0]);
 });
 
 $view.addEventListener("submit", (e) => {
+  const af = e.target.closest("form[data-account-form]");
+  if (af) { e.preventDefault(); handleAccountSubmit(af); return; }
   const f = e.target.closest("form[data-catch]");
   if (!f) return;
   e.preventDefault();
   const data = Object.fromEntries(new FormData(f));
   const romaji = String(data.romaji || "").trim();
   if (!romaji) return;
-  state.catches.push({ id: Date.now(), romaji, english: String(data.english || "").trim(), note: String(data.note || "").trim(), day: today(), inReview: false });
+  state.catches.push({ id: Date.now(), romaji, english: String(data.english || "").trim(), note: String(data.note || "").trim(), day: today(), inReview: false, at: Date.now() });
   save(); render(); toast("Caught. Add it to review once you know the meaning.");
 });
 
@@ -632,16 +678,31 @@ async function importBackup(file) {
     const s = data.state || data;
     if (!s || typeof s !== "object" || typeof s.cards !== "object") throw new Error("not a backup");
     if (!confirm("Replace the progress on this device with this backup?")) return;
-    const b = blank();
-    state = { ...b, ...s, settings: { ...b.settings, ...(s.settings || {}) } };
+    state = normalize(s);
     save(); go("home"); toast("Backup restored.");
   } catch { toast("That file isn't a Nihongo Ears backup."); }
 }
 
 // ------------------------------------------------------------------ start
+// Redraw only on Home, where the Account panel is: elsewhere a redraw could cut into a session.
+const redrawHome = () => { if (tab === "home") render(); else updateChrome(); };
+setAccountHooks({
+  getState: () => state,
+  setState: (next) => { state = next; save(); redrawHome(); },
+  deviceId,
+  blank,
+  render: redrawHome,
+});
+
 (async function start() {
+  // The email sign-in link lands here with tokens in the hash: take them out of the address bar first.
+  const signInHash = isSignInHash(location.hash) ? location.hash : "";
+  if (signInHash) history.replaceState(null, "", location.pathname + location.search);
   try { await loadContent(); }
   catch { $view.innerHTML = `<div class="card empty"><b>Couldn't load the phrases</b>Check your connection and reload.</div>`; return; }
   go("home");
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if (signInHash) await acceptSignInLink(signInHash);
+  accountAutoSync();
+  document.addEventListener("visibilitychange", () => accountAutoSync({ leaving: document.visibilityState === "hidden" }));
 })();
