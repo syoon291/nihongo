@@ -1,10 +1,10 @@
 {
-  "updated": "2026-11-17",
+  "updated": "2026-12-02",
   "stacks": [],
   "release": {
     "deploy": "push to main: the Pages GitHub Actions workflow (.github/workflows/pages.yml) runs the check and publishes the app files to GitHub Pages",
     "url": "https://syoon291.github.io/nihongo/"
   },
   "env": {},
-  "notes": "Test command and dev server live only in .claude/test-manifest.json; this file keeps the release facts. No env vars, no secrets, no backend."
+  "notes": "Test command and dev server live only in .claude/test-manifest.json; this file keeps the release facts. No env vars and no secrets; the optional account talks to the owner's Supabase project with a publishable key (account-config.js, public by design)."
 }

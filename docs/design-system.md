@@ -34,6 +34,7 @@ Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surface
 - **Lists** (`.list`, `.batch-btn`) with a trailing `.tag` (`.good` variant).
 - **Segmented control** (`.seg`) for review direction; `aria-pressed` marks the choice.
 - **Progress** (`.progress`), weekly bars (`.bars`), the shadowing turn bar (`.turn`, animated over `--dur`).
+- **Account panel** (a `details.card` on Home): `.facts` (label left, value right), `.privacy` (the collapsible privacy note), `label.check` (a checkbox row), `.msg` status lines (`.good` / `.bad`, hidden when empty), and `.btn.danger` for Delete my account (accent text).
 - **Toast** (`.toast`): short status messages, gone after about two seconds.
 - **Bottom tabs** (`.tabs`): icon + label, `aria-current="page"` on the active one, a numeric badge on Review.
 

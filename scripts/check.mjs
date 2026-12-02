@@ -3,11 +3,13 @@
 // Run from the repo root with Node 18+.
 import { readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
+import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
-// app.js loads as a module (top-level await); sw.js is a classic service worker script.
-for (const [f, args] of [["app.js", ["--input-type=module"]], ["sw.js", []]]) {
+// The app's modules load as ES modules; sw.js is a classic service worker script.
+const MODULES = ["app.js", "account.js", "account-view.js", "account-config.js"];
+for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["sw.js", []]]) {
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
 }
@@ -41,4 +43,23 @@ if (!wf) fail("could not find the site copy step in .github/workflows/pages.yml"
 const staged = wf[1].trim().split(/\s+/);
 for (const f of JSON.parse(shell[1])) if (f !== "./" && !staged.includes(f.split("/")[0])) fail(`sw.js precaches ${f}, but the Pages workflow does not copy it into the site`);
 
-console.log(`ok: scripts parse, ${data.batches.length} batches / ${seen.size - data.batches.length} items, service worker shell complete and published`);
+// Accounts: account-config.js holds nothing, or a Supabase project and its publishable key;
+// the CSP lets the page call that project and nothing else; only account.js calls it.
+const cfgSrc = readFileSync("account-config.js", "utf8");
+const cfgVal = (name) => (cfgSrc.match(new RegExp(`export const ${name} = "([^"]*)";`)) || [])[1];
+const [accountUrl, accountKey] = [cfgVal("ACCOUNT_URL"), cfgVal("ACCOUNT_KEY")];
+if (accountUrl === undefined || accountKey === undefined) fail("account-config.js must export ACCOUNT_URL and ACCOUNT_KEY as plain strings");
+const cfgProblem = accountConfigProblem(accountUrl, accountKey);
+if (cfgProblem) fail(cfgProblem);
+const html = readFileSync("index.html", "utf8");
+const connect = (html.match(/connect-src ([^;"]+)/) || [])[1];
+if (!connect) fail("index.html has no Content-Security-Policy connect-src");
+if (connect.trim() !== connectFor(accountUrl)) fail(`index.html CSP connect-src is "${connect.trim()}", expected "${connectFor(accountUrl)}" (scripts/set-account.mjs keeps them in step)`);
+for (const f of MODULES) {
+  const src = readFileSync(f, "utf8");
+  if (f !== "account-config.js" && /supabase\.co/.test(src)) fail(`${f} names a Supabase address: only account-config.js may`);
+  if (f !== "account.js" && /\/(auth|rest)\/v1\//.test(src)) fail(`${f} calls the backend: only account.js may`);
+  if (f !== "account-view.js" && /from\s*["']\.\/account-config\.js["']/.test(src)) fail(`${f} imports account-config.js: only account-view.js may`);
+}
+
+console.log(`ok: scripts parse, ${data.batches.length} batches / ${seen.size - data.batches.length} items, service worker shell complete and published, accounts ${accountUrl ? "on" : "off"}`);
