@@ -38,6 +38,10 @@ Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surface
 - **Toast** (`.toast`): short status messages, gone after about two seconds.
 - **Bottom tabs** (`.tabs`): icon + label, `aria-current="page"` on the active one, a numeric badge on Review.
 
+## Focus
+
+Keyboard focus shows one ring everywhere: a 3px outline in `--accent` at 55%, offset 2px, on `:focus-visible` only, so a mouse or touch never draws it. Never remove an outline without a `:focus-visible` style in its place. The view (`main`, `tabindex="-1"`) takes focus when clicked: `main:focus:not(:focus-visible)` keeps that ring hidden for the mouse, and `main:focus-visible` gets the same ring.
+
 ## Icons
 
 `icons/icon.svg` is the source; the PNGs (180 for the iOS home screen, 192 and 512 for the manifest, 512 also as maskable) are exports of it.
