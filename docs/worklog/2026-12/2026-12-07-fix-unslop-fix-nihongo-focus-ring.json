@@ -1,0 +1,1 @@
+{"date": "2026-12-07", "project": "nihongo", "summary": "Restored a keyboard focus ring on the main view: it no longer removes the outline outright, it hides it only for mouse focus and uses the accent :focus-visible ring otherwise.", "pr": 6, "why": "unslop-anything scan flagged focus-removed (styles.css main outline:none)."}
