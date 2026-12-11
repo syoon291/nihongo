@@ -33,7 +33,7 @@ jobs:
         # Only the app ships: docs, scripts and repo tooling stay out of the public site.
         run: |
           mkdir _site
-          cp -R index.html app.js account.js account-view.js account-config.js styles.css sw.js content.json manifest.webmanifest icons _site/
+          cp -R index.html app.js backup.js account.js account-view.js account-config.js styles.css sw.js content.json manifest.webmanifest icons _site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

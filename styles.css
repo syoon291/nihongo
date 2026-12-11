@@ -5,11 +5,11 @@
   --ink: #1f1a14;
   --muted: #6d6254;
   --line: #e2d8c8;
-  --accent: #c2362b;
+  --accent: #b52d22;
   --accent-ink: #ffffff;
-  --accent-soft: #f6dcd6;
-  --good: #2f7d4f;
-  --warn: #b7791f;
+  --accent-soft: #f9e4df;
+  --good: #266e43;
+  --warn: #8f5c10;
   --shadow: 0 1px 2px rgba(31, 26, 20, .06), 0 6px 20px rgba(31, 26, 20, .06);
   --radius: 18px;
   --tabs-h: 64px;
@@ -79,6 +79,7 @@ h3 { font-size: 15px; margin: 22px 0 8px; color: var(--muted); font-weight: 600;
 .muted { color: var(--muted); }
 .small { font-size: 14px; }
 .center { text-align: center; }
+.visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
 
 /* ---------- buttons ---------- */
 .btn {

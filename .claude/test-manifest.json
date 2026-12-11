@@ -10,6 +10,7 @@
       "testCommand": "node scripts/check.mjs",
       "inputs": [
         "app.js",
+        "backup.js",
         "account.js",
         "account-view.js",
         "account-config.js",
@@ -33,7 +34,11 @@
       "testCommand": "node --test tests/*.test.mjs",
       "inputs": [
         "account.js",
+        "backup.js",
         "scripts/account-rules.mjs",
+        "sw.js",
+        "styles.css",
+        "index.html",
         "tests/**"
       ]
     }

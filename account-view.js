@@ -25,13 +25,13 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", 
 //   error (the last automatic sync's failure), dirty (a change since the last
 //   sync) }
 function acct() {
-  try { const a = JSON.parse(localStorage.getItem(KEY) || "{}"); return a && typeof a === "object" ? a : {}; }
+  try { const a = JSON.parse(localStorage.getItem(KEY) || "{}"); return a && typeof a === "object" && !Array.isArray(a) ? a : {}; }
   catch { return {}; }
 }
 function setAcct(patch) {
   const next = { ...acct(), ...patch };
   for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === null || next[k] === "") delete next[k];
-  localStorage.setItem(KEY, JSON.stringify(next));
+  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
 }
 
 let busy = false;
@@ -312,7 +312,12 @@ export async function accountAutoSync({ leaving = false } = {}) {
   if (leaving ? !a.dirty : a.lastSyncedAt && Date.now() - a.lastSyncedAt < AUTO_EVERY_MS && !a.dirty) return;
   busy = true;
   try { await accountSync({ interactive: false }); }
-  catch (e) { try { setAcct({ error: e.message }); } catch {} }
+  catch (e) {
+    // On backgrounding (leaving: true), iOS Safari routinely aborts in-flight
+    // requests; keep `dirty` for the next open instead of persisting an error
+    // banner unless the session itself was cleared (e.g. revoked).
+    if (!leaving || !acct().session) setAcct({ error: e.message });
+  }
   finally { busy = false; }
   note = { msg: "", tone: "" };
   if (!leaving) hooks.render();

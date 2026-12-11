@@ -8,7 +8,7 @@ import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
 // The app's modules load as ES modules; sw.js is a classic service worker script.
-const MODULES = ["app.js", "account.js", "account-view.js", "account-config.js"];
+const MODULES = ["app.js", "backup.js", "account.js", "account-view.js", "account-config.js"];
 for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["sw.js", []]]) {
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
@@ -35,13 +35,15 @@ for (const b of data.batches) {
 
 const shell = readFileSync("sw.js", "utf8").match(/const SHELL = (\[[^\]]*\])/);
 if (!shell) fail("could not find the SHELL list in sw.js");
-for (const f of JSON.parse(shell[1])) if (f !== "./" && !existsSync(f)) fail(`sw.js precaches ${f}, which does not exist`);
+const shellFiles = JSON.parse(shell[1]);
+for (const f of shellFiles) if (f !== "./" && !existsSync(f)) fail(`sw.js precaches ${f}, which does not exist`);
+for (const m of MODULES) for (const [, f] of readFileSync(m, "utf8").matchAll(/from\s*["']\.\/([^"']+)["']/g)) if (!shellFiles.includes(f)) fail(`${m} imports ${f}, but sw.js does not precache it`);
 
 // The Pages workflow copies an explicit file list into the site: every precached file must be in it.
 const wf = readFileSync(".github/workflows/pages.yml", "utf8").match(/cp -R ([^\n]*) _site\//);
 if (!wf) fail("could not find the site copy step in .github/workflows/pages.yml");
 const staged = wf[1].trim().split(/\s+/);
-for (const f of JSON.parse(shell[1])) if (f !== "./" && !staged.includes(f.split("/")[0])) fail(`sw.js precaches ${f}, but the Pages workflow does not copy it into the site`);
+for (const f of shellFiles) if (f !== "./" && !staged.includes(f.split("/")[0])) fail(`sw.js precaches ${f}, but the Pages workflow does not copy it into the site`);
 
 // Accounts: account-config.js holds nothing, or a Supabase project and its publishable key;
 // the CSP lets the page call that project and nothing else; only account.js calls it.

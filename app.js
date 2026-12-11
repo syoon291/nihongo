@@ -2,6 +2,7 @@
 // Progress lives in this browser (localStorage). Signing in to an account
 // (account-view.js) also keeps a copy there, synced record by record.
 import { setAccountHooks, accountsOn, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
+import { blank, normalize, validateBackup } from "./backup.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
@@ -13,16 +14,6 @@ const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); retu
 const today = () => dayKey();
 
 // ------------------------------------------------------------------ state
-const blank = () => ({
-  cards: {},        // id -> { reps, ease, interval, due, lapses, learnedAt }
-  activity: {},     // day -> { reviews, learned, spoken, used, practiced }
-  used: [],         // { id, day, note }
-  catches: [],      // { id, romaji, english, note, day, inReview }
-  settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "" },
-  settingsAt: 0,    // when a synced setting last changed (ms)
-  others: {},       // device -> day -> activity: other devices' counts, from the account
-  deleted: {},      // "<store>\0<key>" -> ms: deletes, so they reach the account and other devices
-});
 // Every record carries `at`, the time of its last change (ms), so the account
 // sync can keep the newer change. Progress from before that has none.
 
@@ -36,17 +27,6 @@ function deviceId() {
 }
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
-// Saved or imported progress over a blank one, so new fields get defaults.
-function normalize(s) {
-  const b = blank();
-  const out = { ...b, ...s, settings: { ...b.settings, ...(s.settings || {}) } };
-  for (const k of ["cards", "activity", "others", "deleted"]) if (!out[k] || typeof out[k] !== "object" || Array.isArray(out[k])) out[k] = {};
-  for (const k of ["used", "catches"]) if (!Array.isArray(out[k])) out[k] = [];
-  // A use logged before accounts gets a key, so it can sync. The key comes from
-  // the entry itself, so loading or importing it again gives the same key.
-  out.used = out.used.filter((u) => u && typeof u === "object").map((u, i) => (u.key ? u : { ...u, key: `l-${u.day}-${u.id}-${i}` }));
-  return out;
-}
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
@@ -58,6 +38,15 @@ function load() {
   } catch { return blank(); }
 }
 let state = load();
+let catchMap = new Map(); // "c-<id>" -> item
+function indexCatches() {
+  catchMap = new Map();
+  for (const c of state.catches) {
+    const id = `c-${c.id}`;
+    catchMap.set(id, { id, romaji: c.romaji, english: c.english || "(your own word)", ja: "", batch: "catch", list: "listen", note: c.note });
+  }
+}
+indexCatches();
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); markDirty(); }
   catch { toast("Couldn't save. Is private browsing on?"); }
@@ -84,14 +73,13 @@ let items = new Map(); // id -> item (with batch info)
 
 async function loadContent() {
   const res = await fetch("content.json", { cache: "no-cache" });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const data = await res.json();
   batches = data.batches;
   for (const b of batches) for (const it of b.items) items.set(it.id, { ...it, batch: b.id, list: b.list });
 }
 function itemOf(id) {
-  if (items.has(id)) return items.get(id);
-  const c = state.catches.find((x) => `c-${x.id}` === id);
-  return c ? { id, romaji: c.romaji, english: c.english || "(your own word)", ja: "", batch: "catch", list: "listen", note: c.note } : null;
+  return items.get(id) ?? catchMap.get(id) ?? null;
 }
 
 // ------------------------------------------------------------------ audio
@@ -155,12 +143,22 @@ function streak() {
 
 // ------------------------------------------------------------------ helpers
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+const shuffle = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
+let announceTimer = null;
+function announce(msg) {
+  const el = document.getElementById("announcer");
+  if (!el) return;
+  clearTimeout(announceTimer);
+  el.textContent = "";
+  announceTimer = setTimeout(() => { el.textContent = msg; }, 100);
+}
 function toast(msg) {
   document.querySelector(".toast")?.remove();
-  const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg, role: "status" });
+  const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg });
   document.body.append(t);
   setTimeout(() => t.remove(), 2200);
+  announce(msg);
 }
 function batchProgress(b) {
   const n = b.items.filter((it) => state.cards[it.id]).length;
@@ -334,7 +332,7 @@ function viewLearnCard() {
 // ------------------------------------------------------------------ REVIEW
 function viewReview() {
   if (!session?.queue) {
-    const q = dueIds().sort(() => Math.random() - 0.5);
+    const q = shuffle(dueIds());
     session = { queue: q, i: 0, revealed: false, done: 0, dir: null };
   }
   const { queue, i, revealed } = session;
@@ -415,7 +413,7 @@ function viewSpeak() {
 }
 function startShadow(source) {
   const ids = source === "learned"
-    ? [...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]).map((it) => it.id).sort(() => Math.random() - 0.5).slice(0, 15)
+    ? shuffle([...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]).map((it) => it.id)).slice(0, 15)
     : batches.find((b) => b.id === source).items.map((it) => it.id);
   go("speak", { session: { source, queue: ids, i: 0, phase: "listen", dur: 3000, nailed: 0, close: 0, again: 0 } });
   runShadow();
@@ -437,7 +435,6 @@ async function runShadow() {
 // ------------------------------------------------------------------ PRACTICE (listen lists: hear it, pick the meaning)
 const listenItems = () => [...items.values()].filter((it) => it.list === "listen");
 const learnedListenIds = () => listenItems().filter((it) => state.cards[it.id]).map((it) => it.id);
-const shuffle = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 function practiceChoices(id) {
   const it = itemOf(id);
   // Distractors come from the same batch first (similar words are the useful contrast), then any listen word.
@@ -579,6 +576,7 @@ $view.addEventListener("click", (e) => {
     if (d.pick === id) { if (!s.retried.has(id)) s.right++; }
     else if (!s.retried.has(id)) { s.missed++; s.retried.add(id); s.queue.push(id); }
     bump("practiced"); save(); render();
+    announce(d.pick === id ? "Right." : "Not quite.");
     if (d.pick !== id) speak(itemOf(id));
     return;
   }
@@ -612,7 +610,8 @@ $view.addEventListener("click", (e) => {
   }
 
   if (d.used) {
-    const note = prompt("Any note? (optional, e.g. who / where)") ?? "";
+    const note = prompt("Any note? (optional, e.g. who / where)");
+    if (note === null) return;
     state.used.push({ id: d.used, day: today(), note: note.trim(), key: uid(), at: Date.now() });
     bump("used"); save(); render(); toast("Logged. Nice work using it for real.");
     return;
@@ -625,6 +624,7 @@ $view.addEventListener("click", (e) => {
   if (d.catchDel) {
     if (!confirm("Delete this word?")) return;
     state.catches = state.catches.filter((x) => String(x.id) !== d.catchDel);
+    indexCatches();
     tombstone("catches", d.catchDel);
     if (state.cards[`c-${d.catchDel}`]) { delete state.cards[`c-${d.catchDel}`]; tombstone("cards", `c-${d.catchDel}`); }
     save(); render(); return;
@@ -635,7 +635,7 @@ $view.addEventListener("click", (e) => {
   if ("export" in d) return exportBackup();
   if ("reset" in d) {
     if (!confirm(`Erase all progress on this device? Export a backup first if you want to keep it.${resetNote()}`)) return;
-    state = blank(); save(); go("home"); toast("Reset."); return;
+    state = blank(); indexCatches(); save(); go("home"); toast("Reset."); return;
   }
 });
 
@@ -649,7 +649,7 @@ $view.addEventListener("change", (e) => {
     else state.settingsAt = Date.now();
     save(); updateChrome();
   }
-  if ("import" in el.dataset && el.files[0]) importBackup(el.files[0]);
+  if ("import" in el.dataset && el.files[0]) importBackup(el.files[0]).finally(() => { el.value = ""; });
 });
 
 $view.addEventListener("submit", (e) => {
@@ -662,6 +662,7 @@ $view.addEventListener("submit", (e) => {
   const romaji = String(data.romaji || "").trim();
   if (!romaji) return;
   state.catches.push({ id: Date.now(), romaji, english: String(data.english || "").trim(), note: String(data.note || "").trim(), day: today(), inReview: false, at: Date.now() });
+  indexCatches();
   save(); render(); toast("Caught. Add it to review once you know the meaning.");
 });
 
@@ -670,15 +671,15 @@ function exportBackup() {
   const blob = new Blob([JSON.stringify({ app: "nihongo-ears", exported: new Date().toISOString(), state }, null, 2)], { type: "application/json" });
   const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `nihongo-backup-${today()}.json` });
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 async function importBackup(file) {
   try {
     const data = JSON.parse(await file.text());
-    const s = data.state || data;
-    if (!s || typeof s !== "object" || typeof s.cards !== "object") throw new Error("not a backup");
+    const s = validateBackup(data);
     if (!confirm("Replace the progress on this device with this backup?")) return;
     state = normalize(s);
+    indexCatches();
     save(); go("home"); toast("Backup restored.");
   } catch { toast("That file isn't a Nihongo Ears backup."); }
 }
@@ -688,7 +689,7 @@ async function importBackup(file) {
 const redrawHome = () => { if (tab === "home") render(); else updateChrome(); };
 setAccountHooks({
   getState: () => state,
-  setState: (next) => { state = next; save(); redrawHome(); },
+  setState: (next) => { state = next; indexCatches(); save(); redrawHome(); },
   deviceId,
   blank,
   render: redrawHome,
