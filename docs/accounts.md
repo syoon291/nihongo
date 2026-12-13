@@ -3,7 +3,7 @@ owns:
   - account.js
   - account-view.js
   - account-config.js
-  - tests/**
+  - tests/account.test.mjs
 status: current
 ---
 
@@ -19,7 +19,7 @@ Nihongo Ears can keep each person's progress in their own account on the owner's
 
 ## Signing in
 
-Invite only, no passwords. The Account panel on Home (below Settings & backup) shows the privacy note and asks for the email the owner invited, with a box to tick that the note was read. **Email me a code** asks the sign-in service for a code with `create_user: false`, so it never makes an account; an email that was not invited gets "That email has not been invited". The learner types the 6-digit code (`one-time-code` autofill works on iPhone).
+Invite only, no passwords. The Account panel on Today (below Settings & backup) is closed unless there is something to do or read (an error, a status message, a sign-in in progress, a signed-in account that is not the linked one) and stays as the person left it when the view redraws. Open, it shows the privacy note and asks for the email the owner invited, with a box to tick that the note was read. **Email me a code** asks the sign-in service for a code with `create_user: false`, so it never makes an account; an email that was not invited gets "That email has not been invited". The learner types the 6-digit code (`one-time-code` autofill works on iPhone).
 
 The code is the main way in because a link in an email opens Safari, which has its own storage, not the home-screen app's. The email's link still works in a browser: it lands with the tokens in the URL hash, which `app.js` takes out of the address bar before anything else runs; `acceptSignInLink` asks "Sign in to Nihongo Ears as <email>?" before using them, because anyone invited could send a link that signs in to their own account.
 
@@ -31,15 +31,15 @@ The session (`{ accessToken, refreshToken, expiresAt, user: { id, email } }`) li
 
 | Store | Key | Edited time |
 |-------|-----|-------------|
-| `cards` | card id | `card.at` |
+| `cards` | card id (`{ reps, best, ease, interval, due, lapses, learnedAt, at }`) | `card.at` |
 | `catches` | catch id | `catch.at` |
 | `used` | `entry.key` | `entry.at` |
 | `activity` | `<device id>/<day>` | `day.at` |
-| `settings` | `settings` | `settingsAt` (new per day, direction, speed; never the voice, since voices differ per device) |
+| `settings` | `settings` | `settingsAt` (new per day, direction, speed; never the voice or the practice anchor, which are per device: `SYNCED_SETTINGS` in `account.js`) |
 
 Every record carries `at`, the device time in ms of its last change; progress from before accounts has none and counts as the oldest edit, except that a card from before accounts keeps its copy when it holds more reviewing (reps plus lapses) than the other one, and then takes a time just after it. A use logged before accounts gets a `key` on load, built from the entry (`l-<day>-<id>-<index>`), so a reload or a second import gives the same key; `load` writes it back once. A delete (a caught word and its card) is kept in `deleted` and travels as a tombstone row.
 
-Activity is counted **per device**: the device id lives under `nihongo.device` (never in a backup), each device writes only its own `activity` rows, and other devices' counts come down into `others`. The streak, the weekly chart and "new today" add them up, so studying on two phones the same day adds up instead of overwriting.
+Activity is counted **per device**: the device id lives under `nihongo.device` (never in a backup), each device writes only its own `activity` rows, and other devices' counts come down into `others`. The streak, the week row and "new today" add them up, so studying on two phones the same day adds up instead of overwriting.
 
 ## Sync
 
@@ -50,7 +50,7 @@ Activity is counted **per device**: the device id lives under `nihongo.device` (
 - **Linking**: a device is linked to the account its progress was synced with (`owner`). The first sync asks before sending this phone's progress up; right after signing in it runs at once.
 - **Another account on the same phone**: a linked device never syncs into another account. Signed in as someone else, the panel offers **Erase this phone's progress…**, after which that account's progress comes down.
 - **Automatic syncs**: on open and on coming back to the app, at most every 15 minutes, and on leaving the app (`visibilitychange` to hidden) when something changed since the last sync (`dirty`, set on every save). Quiet: a failure is kept and shown in the panel ("Account · sync failed"); the next good sync clears it. **Sync now** runs one by hand.
-- A sync redraws only Home (where the panel is); on any other tab it updates the header and badge, so a running review or practice is never cut into.
+- A sync redraws only Today (where the panel is); on any other tab it updates the header, so a running review or practice is never cut into.
 
 ## Erase, delete, export, sign out
 

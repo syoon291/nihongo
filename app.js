@@ -3,14 +3,12 @@
 // (account-view.js) also keeps a copy there, synced record by record.
 import { setAccountHooks, accountsOn, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
 import { blank, normalize, validateBackup } from "./backup.js";
+import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
 
 // ------------------------------------------------------------------ dates
-const pad = (n) => String(n).padStart(2, "0");
-const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const addDays = (key, n) => { const [y, m, d] = key.split("-").map(Number); return dayKey(new Date(y, m - 1, d + n)); };
 const today = () => dayKey();
 
 // ------------------------------------------------------------------ state
@@ -111,39 +109,19 @@ function speak(item, { rate } = {}) {
   });
 }
 
-// ------------------------------------------------------------------ spaced repetition (SM-2 style)
-// grade: 1 again, 3 hard, 4 good, 5 easy
-function schedule(card, grade) {
-  const c = { ...card };
-  if (grade < 3) {
-    c.reps = 0; c.interval = 0; c.lapses = (c.lapses || 0) + 1;
-    c.due = today(); // seen again this session
-  } else {
-    if (c.reps === 0) c.interval = grade === 5 ? 3 : 1;
-    else if (c.reps === 1) c.interval = grade === 3 ? 2 : grade === 5 ? 6 : 4;
-    else c.interval = Math.max(1, Math.round(c.interval * (grade === 3 ? 1.2 : grade === 5 ? c.ease * 1.3 : c.ease)));
-    c.reps += 1;
-    c.due = addDays(today(), c.interval);
-  }
-  c.ease = Math.max(1.3, c.ease + (0.1 - (5 - grade) * (0.08 + (5 - grade) * 0.02)));
-  c.at = Date.now();
-  return c;
-}
-const newCard = () => ({ reps: 0, ease: 2.5, interval: 0, due: today(), lapses: 0, learnedAt: today(), at: Date.now() });
+// ------------------------------------------------------------------ cards (the rules are in daily.js)
+const schedule = (card, grade) => scheduleOn(card, grade, today());
+const newCard = () => newCardOn(today());
 const dueIds = () => Object.entries(state.cards).filter(([id, c]) => c.due <= today() && itemOf(id)).map(([id]) => id);
 const learnedToday = () => dayCounts(today()).learned;
 
-function streak() {
-  let n = 0, d = today();
-  const active = (k) => { const a = dayCounts(k); return a.reviews || a.learned || a.spoken || a.used || a.practiced; };
-  if (!active(d)) d = addDays(d, -1); // today not started yet doesn't break the streak
-  while (active(d)) { n++; d = addDays(d, -1); }
-  return n;
-}
+const cardsOn = (day) => { const a = dayCounts(day); return a.reviews + a.learned + a.spoken + a.practiced; };
+const activeOn = (day) => cardsOn(day) + dayCounts(day).used > 0;
+const activeDays = () => [...new Set([state.activity, ...Object.values(state.others)].flatMap((days) => Object.keys(days)))].filter(activeOn).sort();
+const allItems = () => [...items.values(), ...catchMap.values()];
 
 // ------------------------------------------------------------------ helpers
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
-const shuffle = (a) => { const x = [...a]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
 let announceTimer = null;
 function announce(msg) {
@@ -167,75 +145,97 @@ function batchProgress(b) {
 const nextBatch = () => batches.find((b) => !batchProgress(b).done);
 
 function updateChrome() {
-  const s = streak();
+  const s = streakInfo(activeOn, today());
   const pill = document.getElementById("streak-pill");
-  pill.textContent = `🔥 ${s} day${s === 1 ? "" : "s"}`;
-  pill.classList.toggle("on", s > 0);
-  const due = dueIds().length;
-  const badge = document.getElementById("due-badge");
-  badge.hidden = due === 0;
-  badge.textContent = due > 99 ? "99+" : due;
+  pill.textContent = `🔥 ${s.days} day${s.days === 1 ? "" : "s"}`;
+  pill.classList.toggle("on", s.doneToday);
 }
 
 // ------------------------------------------------------------------ router
 let tab = "home";
 let session = null; // per-tab transient state
+// Screens opened from another tab keep that tab lit.
+const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn" };
 function go(next, opts = {}) {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   clearTimeout(speakTimer);
+  clearTimeout(dailyTimer);
   tab = next; session = opts.session ?? null;
-  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (tab === "practice" ? "learn" : tab) ? "page" : "false");
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[tab] || tab) ? "page" : "false");
   render();
   window.scrollTo(0, 0);
 }
+let renderedTab = null;
 function render() {
   updateChrome();
-  const views = { home: viewHome, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice };
+  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice };
+  // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
+  const panel = (d) => d.id || d.className;
+  const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
   $view.innerHTML = views[tab]();
+  renderedTab = tab;
+  for (const d of $view.querySelectorAll("details")) if (open.has(panel(d))) d.open = true;
 }
 
 // ------------------------------------------------------------------ HOME
 function viewHome() {
-  const total = items.size;
-  const learned = Object.keys(state.cards).filter((id) => items.has(id)).length;
-  const due = dueIds().length;
-  const nb = nextBatch();
-  const days = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
-  const counts = days.map((d) => { const a = dayCounts(d); return a.reviews + a.learned + a.spoken + a.practiced; });
-  const max = Math.max(5, ...counts);
-  const dow = (k) => ["S", "M", "T", "W", "T", "F", "S"][new Date(k + "T12:00:00").getDay()];
-  const speakTotal = [...items.values()].filter((i) => i.list === "speak").length;
-  const speakLearned = [...items.values()].filter((i) => i.list === "speak" && state.cards[i.id]).length;
-
+  const t = today(), st = streakInfo(activeOn, t), days = activeDays();
+  const done = cardsOn(t), full = done >= GOAL;
+  const last = days.filter((d) => d < t).at(-1);
+  const away = !st.doneToday && last && last < addDays(t, -2);
+  const sub = full ? "Today is done. Anything more is a bonus."
+    : st.doneToday ? "Your streak is safe. Finish the rest when you like."
+    : away ? "Welcome back. Nothing piled up: today is just a short one."
+    : !last ? "Three minutes: hear a phrase, say it, use it."
+    : st.rests.includes(addDays(t, -1)) ? "Yesterday was your rest day. One phrase today keeps the streak."
+    : "One phrase keeps your streak. Three minutes makes the day.";
   return `
   <h2>${greeting()}</h2>
-  <p class="sub">${due ? `${due} card${due === 1 ? "" : "s"} waiting. A few minutes now keeps them sticky.` : learned ? "All caught up. Learn a few new ones or shadow out loud." : "Start with the first batch: survival phrases you can use today."}</p>
-
+  <p class="sub">${sub}</p>
   <div class="stack">
-    ${due ? `<button class="btn primary block" data-go="review">Review ${due} due</button>` : ""}
-    ${nb ? `<button class="btn ${due ? "" : "primary"} block" data-learn="${nb.id}">Learn next: ${esc(nb.title)}</button>` : `<div class="card center"><b>Every batch learned.</b><div class="muted small">Catch new words in Real life and add them to review.</div></div>`}
-
-    <div class="stats">
-      <div class="stat"><b>${due}</b><span>due today</span></div>
-      <div class="stat"><b>${learned}<small class="muted" style="font-size:15px">/${total}</small></b><span>learned</span></div>
-      <div class="stat"><b>${learnedToday()}</b><span>new today</span></div>
-    </div>
-
-    <div class="card">
-      <div class="row"><b>Speaking phrases</b><span class="spacer"></span><span class="muted small">${speakLearned}/${speakTotal}</span></div>
-      <div class="progress" style="margin-top:10px"><i style="width:${speakTotal ? (speakLearned / speakTotal) * 100 : 0}%"></i></div>
-    </div>
-
-    <div class="card">
-      <div class="row"><b>This week</b><span class="spacer"></span><span class="muted small">cards + reps</span></div>
-      <div class="bars" role="img" aria-label="Activity over the last 7 days: ${counts.join(", ")}">
-        ${days.map((d, i) => `<div class="bar ${d === today() ? "today" : ""}" title="${d}: ${counts[i]}"><i class="${counts[i] ? "" : "zero"}" style="height:${Math.max(3, (counts[i] / max) * 100)}%"></i><small>${dow(d)}</small></div>`).join("")}
-      </div>
-    </div>
-
+    <section class="card today-card" aria-label="Today">
+      <div class="row"><b>Today</b><span class="spacer"></span><span class="muted small">${full ? "done" : `${done} of ${GOAL}`}</span></div>
+      <div class="progress" aria-hidden="true"><i style="width:${Math.min(100, (done / GOAL) * 100)}%"></i></div>
+      <button class="btn ${full ? "" : "primary"} block big" data-daily>${full ? "One more round" : done ? "Keep going" : "Start"}</button>
+      ${state.settings.anchor ? `<p class="small muted center" style="margin:0">${esc(state.settings.anchor)}</p>` : ""}
+    </section>
+    ${missionHTML()}
+    ${weekHTML(st, days)}
+    ${nextMilestoneHTML()}
     ${settingsHTML()}
     ${accountHTML()}
   </div>`;
+}
+function weekHTML(st, days) {
+  const week = Array.from({ length: 7 }, (_, i) => addDays(today(), i - 6));
+  const kind = (d) => (cardsOn(d) >= GOAL ? "full" : activeOn(d) ? "some" : st.rests.includes(d) ? "rest" : "none");
+  const words = { full: "full day", some: "practised", rest: "rest day", none: "no practice" };
+  const long = (d) => new Date(`${d}T12:00:00`).toLocaleDateString("en", { weekday: "long" });
+  return `<section class="card">
+    <div class="row"><b>This week</b><span class="spacer"></span><span class="muted small">${days.length} day${days.length === 1 ? "" : "s"} practised in all</span></div>
+    <div class="week" role="img" aria-label="${week.map((d) => `${long(d)}: ${words[kind(d)]}`).join(", ")}">
+      ${week.map((d) => `<div class="${d === today() ? "now" : ""}"><i class="${kind(d)}">${{ full: "✓", some: "•", rest: "–", none: "" }[kind(d)]}</i><small>${long(d)[0]}</small></div>`).join("")}
+    </div>
+    <p class="small muted" style="margin:10px 0 0">Miss a day? One rest day a week is free.</p>
+  </section>`;
+}
+function nextMilestoneHTML() {
+  const all = milestones(batches, state.cards), done = all.filter((m) => m.done), next = all.find((m) => !m.done);
+  return `<section class="card stack">
+    ${next ? `<div><div class="muted small">Next: soon you can</div><b>${esc(next.can)}</b></div>
+    <div class="row"><div class="progress" style="flex:1" aria-hidden="true"><i style="width:${(next.n / next.total) * 100}%"></i></div><span class="muted small">${next.n}/${next.total} solid</span></div>` : `<b>Every milestone reached.</b>`}
+    ${done.length ? `<details class="plain"><summary>You can already (${done.length})</summary><ul class="cans">${done.map((m) => `<li>${esc(m.can)}</li>`).join("")}</ul></details>` : ""}
+  </section>`;
+}
+function missionHTML() {
+  const m = missionFor({ cards: state.cards, items: [...items.values()], used: state.used, today: today() });
+  if (!m) return "";
+  return `<section class="card mission">
+    <div class="muted small">Use it on someone today</div>
+    <div class="row"><button class="play sm" data-play="${m.item.id}" aria-label="Play ${esc(m.item.romaji)}">${PLAY}</button>
+      <span class="t"><b>${esc(m.item.romaji)}</b><span class="muted small">${esc(m.item.english)}</span></span>
+      ${m.done ? `<span class="tag good">used ✓</span>` : `<button class="btn sm" data-mission="${m.item.id}">I used it</button>`}</div>
+  </section>`;
 }
 function greeting() {
   const h = new Date().getHours();
@@ -245,11 +245,11 @@ function settingsHTML() {
   const s = state.settings;
   const voices = "speechSynthesis" in window ? pickVoice() : [];
   return `
-  <details class="card">
+  <details class="card settings">
     <summary>Settings & backup</summary>
     <div class="stack" style="margin-top:14px">
       <div>
-        <label>Review direction</label>
+        <label>Full review direction</label>
         <div class="seg" role="group" aria-label="Review direction">
           ${[["listen", "Hear → meaning"], ["speak", "Meaning → say it"], ["mix", "Mix"]].map(([v, t]) => `<button data-set-dir="${v}" aria-pressed="${s.direction === v}">${t}</button>`).join("")}
         </div>
@@ -266,6 +266,11 @@ function settingsHTML() {
           : `<p class="small muted" style="margin:0">No Japanese voice found in this browser. On iPhone: Settings → Accessibility → Spoken Content → Voices → Japanese.</p>`}
         <button class="btn sm" style="margin-top:8px" data-test-voice>Test voice</button>
       </div>
+      <div>
+        <label>When I practise</label>
+        ${anchorPicker()}
+        <p class="small muted" style="margin:8px 0 0">Want a nudge on iPhone? Shortcuts app → Automation → Time of Day → Show Notification.</p>
+      </div>
       <div class="row wrap-row">
         <button class="btn sm" data-export>Export backup</button>
         <label class="btn sm" style="margin:0">Import backup<input type="file" accept="application/json" data-import hidden></label>
@@ -277,14 +282,90 @@ function settingsHTML() {
   </details>`;
 }
 
-// ------------------------------------------------------------------ LEARN
+// ------------------------------------------------------------------ DAILY (one tap: reviews, new phrases, listening and speaking in one queue)
+let dailyTimer = null;
+function startDaily() {
+  const steps = buildSession({ cards: state.cards, items: allItems().filter((it) => it.batch !== "catch" || state.catches.some((c) => `c-${c.id}` === it.id && c.english)), newLeft: state.settings.newPerDay - learnedToday(), today: today() });
+  go("daily", { session: { steps, i: 0, picked: null, revealed: false, noAudio: false, retried: new Set(), right: 0, asked: 0, fresh: 0, had: new Set(milestones(batches, state.cards).filter((m) => m.done).map((m) => m.id)) } });
+  openStep(session);
+}
+async function openStep(s) {
+  clearTimeout(dailyTimer);
+  while (s.steps[s.i] && !itemOf(s.steps[s.i].id)) s.i++; // a caught word deleted on another device
+  const step = s.steps[s.i];
+  s.picked = null; s.revealed = false; s.shownAt = Date.now();
+  if (step?.kind === "hear") s.choices = choicesFor(itemOf(step.id), allItems());
+  render();
+  window.scrollTo(0, 0);
+  if (!step) return announce("Session done.");
+  if (step.kind === "say") return announce(`Say it in Japanese: ${itemOf(step.id).english}`);
+  const ok = await speak(itemOf(step.id));
+  if (!ok && !jaVoice && session === s && s.steps[s.i] === step && !s.noAudio) { s.noAudio = true; render(); }
+}
+// Record the answer. A missed card comes back once, at the end of the session.
+function answerStep(s, right) {
+  const step = s.steps[s.i];
+  if (step.extra) bump("practiced");
+  else { state.cards[step.id] = schedule(state.cards[step.id] || newCard(), right ? 4 : 1); bump("reviews"); }
+  if (!s.retried.has(step.id)) { s.asked++; if (right) s.right++; }
+  if (!right && !s.retried.has(step.id)) { s.retried.add(step.id); s.steps.push({ ...step }); }
+  save();
+}
+function nextStep(s) { s.i++; openStep(s); }
+function viewDaily() {
+  const s = session, step = s.steps[s.i];
+  if (!step) return viewDailyDone(s);
+  const it = itemOf(step.id);
+  if (!it) { setTimeout(() => { if (session === s && s.steps[s.i] === step) nextStep(s); }); return ""; } // a sync removed it mid-session; openStep skips it
+  const play = it.ja ? `<button class="play" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>` : "";
+  const top = `<div class="row session-top"><button class="btn sm ghost" data-go="home" aria-label="Stop for now">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${s.steps.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.steps.length) * 100}%"></i></div></div>`;
+  const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>`;
+  if (step.kind === "new") return `${top}
+  <div class="card flash"><span class="tag good new-tag">new</span>${play}${both}<div class="hint">Listen, then say it out loud twice.</div></div>
+  <div class="stack actions"><button class="btn primary block big" data-daily-new="4">I said it</button><button class="btn block ghost" data-daily-new="5">I already know this one</button></div>`;
+  if (step.kind === "hear") {
+    s.choices ||= choicesFor(it, allItems()); // the first screen is drawn before openStep picks them
+    const answered = s.picked !== null, right = s.picked === step.id;
+    return `${top}
+  <div class="card flash">${play}${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}
+    <div class="hint">${answered ? (right ? "Right." : "Not quite. It comes back at the end.") : s.noAudio ? "No Japanese voice here, so read it. What does it mean?" : "What does it mean?"}</div></div>
+  <div class="choices" role="group" aria-label="Meanings">${s.choices.filter((cid) => itemOf(cid)).map((cid) => `<button class="btn block ${!answered ? "" : cid === step.id ? "right" : cid === s.picked ? "wrong" : ""}" data-daily-pick="${cid}" ${answered ? "disabled" : ""}>${esc(itemOf(cid).english)}</button>`).join("")}</div>
+  ${answered ? `<button class="btn primary block big" style="margin-top:12px" data-daily-next>Next</button>` : ""}`;
+  }
+  return `${top}
+  <div class="card flash">${s.revealed ? `${both}${it.ja ? `<button class="play sm" style="margin:6px auto 0" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>` : ""}` : `<div class="say-front">${esc(it.english)}</div><div class="hint">Say it in Japanese, out loud.</div>`}</div>
+  <div class="actions">${s.revealed ? `<div class="grades two"><button class="btn again" data-daily-said="0">Missed it</button><button class="btn primary" data-daily-said="1">Got it</button></div>` : `<button class="btn primary block big" data-daily-reveal>Check</button>`}</div>`;
+}
+const ANCHORS = ["After my morning coffee", "On the train", "At lunch", "Before bed"];
+const anchorPicker = () => `<div class="row wrap-row" role="group" aria-label="When I practise">${ANCHORS.map((a) => `<button class="btn sm" data-anchor="${a}" aria-pressed="${state.settings.anchor === a}">${a}</button>`).join("")}</div>`;
+function viewDailyDone(s) {
+  const st = streakInfo(activeOn, today());
+  const won = milestones(batches, state.cards).filter((m) => m.done && !s.had.has(m.id));
+  const facts = [s.asked ? `${s.right} of ${s.asked} right the first time` : "", s.fresh ? `${s.fresh} new phrase${s.fresh === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ");
+  return `<div class="stack">
+  <div class="card empty finish"><span class="sun" aria-hidden="true"></span><b>Yatta! That's today.</b>${facts}
+    <div class="streak-line">🔥 ${st.days} day${st.days === 1 ? "" : "s"}</div></div>
+  ${won.map((m) => `<div class="card won"><div class="small">New: you can</div><b>${esc(m.can)}</b></div>`).join("")}
+  ${missionHTML()}
+  ${state.settings.anchor ? "" : `<section class="card stack"><b>When will you do this tomorrow?</b><p class="small muted" style="margin:0">Tying it to something you already do is what makes it stick.</p>${anchorPicker()}</section>`}
+  <button class="btn primary block big" data-go="home">Done</button>
+  <button class="btn block ghost" data-daily>One more round</button></div>`;
+}
+
+// ------------------------------------------------------------------ PRACTICE TAB (everything beyond the daily session)
 function viewLearn() {
   if (session?.batch) return viewLearnCard();
   const left = Math.max(0, state.settings.newPerDay - learnedToday());
   const learnedListen = learnedListenIds().length;
   return `
-  <h2>Learn</h2>
-  <p class="sub">${left ? `${left} new card${left === 1 ? "" : "s"} left in today's goal.` : "Today's new-card goal is done. Extra is fine, but reviews matter more."} Speak batches are phrases to say; listen batches are words to recognize.</p>
+  <h2>Practice</h2>
+  <p class="sub">Extra practice, whenever you want it. The daily session on Today already mixes all of this.</p>
+  <div class="stack">
+    <button class="btn block" data-go="review">Review everything due (${dueIds().length})</button>
+    <button class="btn block" data-go="speak">Shadow out loud</button>
+  </div>
+  <h3>Phrases</h3>
+  <p class="sub small">${left ? `${left} new card${left === 1 ? "" : "s"} left in today's goal.` : "Today's new-card goal is done. Extra is fine, but reviews matter more."} Speak batches are phrases to say; listen batches are words to recognize.</p>
   <ul class="list">
     ${batches.map((b) => { const p = batchProgress(b); return `
       <li><button class="batch-btn" data-learn="${b.id}">
@@ -377,6 +458,7 @@ function viewSpeak() {
   if (!session?.queue) {
     const learnedSpeak = [...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]);
     return `
+    <button class="btn sm ghost" data-go="learn">← Practice</button>
     <h2>Shadowing</h2>
     <p class="sub">Hear a phrase, then say it right away. Copy the rhythm and the melody, not just the sounds.</p>
     <div class="stack">
@@ -435,17 +517,7 @@ async function runShadow() {
 // ------------------------------------------------------------------ PRACTICE (listen lists: hear it, pick the meaning)
 const listenItems = () => [...items.values()].filter((it) => it.list === "listen");
 const learnedListenIds = () => listenItems().filter((it) => state.cards[it.id]).map((it) => it.id);
-function practiceChoices(id) {
-  const it = itemOf(id);
-  // Distractors come from the same batch first (similar words are the useful contrast), then any listen word.
-  const pool = (src) => shuffle(src.filter((x) => x.id !== id && x.english !== it.english));
-  const picks = [];
-  for (const x of [...pool(listenItems().filter((x) => x.batch === it.batch)), ...pool(listenItems())]) {
-    if (picks.length === 3) break;
-    if (!picks.some((p) => p.english === x.english)) picks.push(x);
-  }
-  return shuffle([it, ...picks]).map((x) => x.id);
-}
+const practiceChoices = (id) => choicesFor(itemOf(id), listenItems());
 function startPractice(source) {
   const ids = source === "learned"
     ? shuffle(learnedListenIds()).slice(0, 15)
@@ -463,7 +535,7 @@ async function playPractice(s) {
 function viewPractice() {
   const s = session;
   const back = `<button class="btn sm ghost" data-go="learn">← Batches</button>`;
-  if (!s?.queue) return `${back}<div class="card empty" style="margin-top:10px"><b>Pick a list to practice</b>Listen batches are on the Learn tab.</div>`;
+  if (!s?.queue) return `${back}<div class="card empty" style="margin-top:10px"><b>Pick a list to practice</b>Listen batches are on the Practice tab.</div>`;
   const { queue, i, picked, choices } = s;
   if (i >= queue.length) {
     return `<div class="card empty"><b>Practice done 👂</b>${s.right} right the first time${s.missed ? `, ${s.missed} missed (each came back once)` : ""}.
@@ -520,6 +592,34 @@ function viewLife() {
 }
 
 // ------------------------------------------------------------------ events
+// Each act checks the step on screen, so a stray or doubled tap never answers the next one.
+function dailyAct(d) {
+  const s = session, step = tab === "daily" && s?.steps?.[s.i];
+  if (!step) return;
+  if (!itemOf(step.id)) return nextStep(s);
+  // The next screen's button can sit where the last one was: a doubled tap must not answer it unseen.
+  if (Date.now() - s.shownAt < 400) return;
+  if (d.dailyNew && step.kind === "new") {
+    const known = d.dailyNew === "5";
+    if (!state.cards[step.id]) { state.cards[step.id] = known ? schedule(newCard(), 5) : newCard(); bump("learned"); s.fresh++; save(); }
+    // Known already: no need to ask for it again today.
+    if (known) s.steps = s.steps.filter((x, n) => n <= s.i || x.id !== step.id);
+    return nextStep(s);
+  }
+  if (d.dailyPick && step.kind === "hear" && s.picked === null && s.choices.includes(d.dailyPick)) {
+    const right = d.dailyPick === step.id;
+    s.picked = d.dailyPick;
+    answerStep(s, right); render();
+    announce(right ? "Right." : `Not quite. It means ${itemOf(step.id).english}.`);
+    if (right) dailyTimer = setTimeout(() => { if (session === s && s.steps[s.i] === step) nextStep(s); }, 1600);
+    else speak(itemOf(step.id));
+    return;
+  }
+  if ("dailyNext" in d && step.kind === "hear" && s.picked !== null) return nextStep(s);
+  if ("dailyReveal" in d && step.kind === "say" && !s.revealed) { s.revealed = true; s.shownAt = Date.now(); render(); announce(itemOf(step.id).romaji); speak(itemOf(step.id)); return; }
+  if (d.dailySaid && step.kind === "say" && s.revealed) { answerStep(s, d.dailySaid === "1"); return nextStep(s); }
+}
+
 document.querySelector(".tabs").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-tab]");
   if (b) go(b.dataset.tab);
@@ -534,6 +634,16 @@ $view.addEventListener("click", (e) => {
   if (d.go) return go(d.go);
   if (d.play) return speak(itemOf(d.play));
   if (d.learn) return startLearn(d.learn);
+
+  if ("daily" in d) return startDaily();
+  if (d.dailyNew || d.dailyPick || "dailyNext" in d || "dailyReveal" in d || d.dailySaid) return dailyAct(d);
+  if (d.mission) {
+    if (state.used.some((u) => u.id === d.mission && u.day === today())) return;
+    state.used.push({ id: d.mission, day: today(), note: "", key: uid(), at: Date.now() });
+    bump("used"); save(); render(); toast("Logged. Nice work using it for real.");
+    return;
+  }
+  if (d.anchor) { state.settings.anchor = d.anchor; save(); render(); toast(`Set: ${d.anchor.toLowerCase()}.`); return; }
 
   if ("learnAdd" in d || "learnSkip" in d || "learnNext" in d) {
     const id = session.queue[session.i];

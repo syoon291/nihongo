@@ -15,22 +15,25 @@ Nihongo Ears is a personal Japanese speaking and listening trainer: an installab
 
 | Surface | Path | Role |
 |---------|------|------|
-| Page shell | `index.html` | Header (streak pill), the single `<main>` view the app renders into, the five-tab bottom bar, PWA meta tags |
-| App logic | `app.js` | Loads phrases, keeps progress, schedules reviews, drives the voice, renders every section. See [frontend.md](frontend.md) |
+| Page shell | `index.html` | Header (streak pill), the single `<main>` view the app renders into, the three-tab bottom bar (Today, Practice, Real life), PWA meta tags |
+| App logic | `app.js` | Loads phrases, keeps progress, drives the voice, renders every section. See [frontend.md](frontend.md) |
+| Daily rules | `daily.js`, `backup.js` | Pure modules (no DOM): spaced repetition, streak, the daily session builder, milestones and mission; progress defaults and backup validation. See [frontend.md](frontend.md#daily-session) |
 | Phrase content | `content.json` | Batches of phrases; the only file to edit to add material. See [frontend.md](frontend.md#content) |
 | Accounts | `account.js`, `account-view.js`, `account-config.js` | Email-code sign-in and progress sync with the owner's Supabase project. See [accounts.md](accounts.md) |
 | Styles | `styles.css` | Color tokens (light + dark), layout, components. See [design-system.md](design-system.md) |
 | Offline + install | `sw.js`, `manifest.webmanifest`, `icons/` | Service worker caches the app for offline use; the manifest and icons make it installable. See [deployment.md](deployment.md) |
-| Repo checks | `scripts/check.mjs`, `tests/` | Fast sanity check (scripts parse, content well formed, offline file list complete, account config and CSP rules) and unit tests of the sync. Not published |
+| Repo checks | `scripts/check.mjs`, `tests/` | Fast sanity check (scripts parse, content well formed, offline file list complete, account config and CSP rules) and unit tests (sync, daily rules, backup, service worker, contrast). Not published |
 
-How they relate: `index.html` loads `styles.css` and `app.js` (as a module). On start, `app.js` fetches `content.json`, reads saved progress from `localStorage`, renders the Home tab, and registers `sw.js` when served over https. Everything after that happens in the browser.
+How they relate: `index.html` loads `styles.css` and `app.js` (as a module, which imports `daily.js`, `backup.js` and the account modules). On start, `app.js` fetches `content.json`, reads saved progress from `localStorage`, renders the Today tab, and registers `sw.js` when served over https. Everything after that happens in the browser.
 
 ## Repository Layout
 
 ```text
 .
 ├── index.html             page shell + PWA meta
-├── app.js                 the app (state, scheduling, audio, views, events)
+├── app.js                 the app (state, audio, views, events)
+├── daily.js               daily session rules: schedule, streak, milestones (pure)
+├── backup.js              state defaults + backup validation (pure)
 ├── account.js             sign-in calls + progress sync (pure, unit-tested)
 ├── account-view.js        the Account panel and automatic syncs
 ├── account-config.js      backend address + publishable key
@@ -60,7 +63,7 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module). On 
 | Doc | Scope |
 |-----|-------|
 | [Accounts](accounts.md) | Sign-in, what syncs, the merge, erase / delete / sign out |
-| [Frontend](frontend.md) | Sections, state shape, content format, audio, spaced repetition, backup |
+| [Frontend](frontend.md) | Tabs and screens, the daily session, streak, state shape, content format, audio, spaced repetition, backup |
 | [Design System](design-system.md) | Color tokens, type, components, voice of the copy |
 | [Local Development](local-dev.md) | Running it locally, checking changes, gotchas (exact commands: `.claude/test-manifest.json`) |
 | [Deployment](deployment.md) | GitHub Pages, the service worker cache, release behavior |
@@ -70,11 +73,11 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module). On 
 
 ## Current Scope
 
-A single learner, on one device or several through an account: learn batches card by card, review with spaced repetition, shadow phrases out loud, log phrases used in real life, and catch new words heard in the wild.
+A single learner, on one device or several through an account: one daily session that mixes due reviews and a few new phrases, a forgiving streak, "You can ..." milestones, a real-life mission, extra practice (batches, review, shadowing, listening), and catching new words heard in the wild. XP, badges and leaderboards are left out on purpose.
 
 ## Limitations
 
 - Without signing in, progress never leaves the device unless the learner exports it; clearing site data or switching phones loses it without a backup.
 - Audio quality depends entirely on the voices the device has installed; there are no recorded native audio files.
 - Romaji hides pitch accent; the app relies on the learner copying the audio.
-- No automated UI tests; CI runs the fast check and the sync's unit tests.
+- No automated UI tests; CI runs the fast check and the unit tests.

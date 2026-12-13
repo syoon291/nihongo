@@ -1,26 +1,59 @@
 ---
 owns:
   - app.js
+  - daily.js
+  - backup.js
   - content.json
+  - tests/daily.test.mjs
+  - tests/app.test.mjs
 status: current
 ---
 
 # Frontend
 
-The whole app is `app.js`, rendered into the one `<main id="view">` element of `index.html`. There are no URL routes: the bottom bar switches between five sections (plus the Practice screen, opened from Learn), and each re-renders the view from current state.
+The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice) keep that tab lit (`TAB_OF`).
 
 ## Sections
 
 | Tab | What it does |
 |-----|--------------|
-| Home | Greeting by time of day, due count, a "Learn next" button for the first unfinished batch, stats (due today, learned, new today), speaking-phrase progress bar, a 7-day activity chart, the Settings & backup panel, and the Account panel ([accounts.md](accounts.md)) |
-| Learn | Batch list with progress and a speak/listen tag; listen batches also have a Practice button, and a Listening practice card below the list starts a session of up to 15 learned listen words (needs at least 2). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
-| Practice (from Learn) | Listening practice for listen words. The word plays, the learner picks its meaning from four choices (distractors from the same batch first, then any listen word). Right turns green, a wrong pick red, the romaji appears, and a wrong pick replays the word; a missed word comes back once at the end. Never touches review cards; each pick counts as activity (`practiced`). Without a Japanese voice the romaji shows up front instead. The Learn tab stays highlighted |
-| Review | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
-| Speak | Shadowing. Pick "my learned phrases" (up to 15, shuffled) or any speak batch. Each phrase plays, then a "your turn" bar runs for about 1.6x the phrase's spoken length, then the learner rates it Again / Close / Nailed it |
-| Real life | Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
+| Today (`home`) | Greeting by time of day and one line of encouragement. A Today card (progress toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it), the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), the next "You can ..." milestone with a progress bar and a collapsed list of those already reached, the Settings & backup panel, and the Account panel ([accounts.md](accounts.md)). No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
+| Practice (`learn`) | Extra practice, never required. Buttons for Review (everything due) and Shadowing, the batch list with progress and a speak/listen tag (listen batches also have a Practice button), and a Listening practice card (up to 15 learned listen words, needs at least 2). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
+| Real life (`life`) | Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
 
-The header's streak pill and the Review tab's due badge update on every render.
+Screens reached from the tabs:
+
+| Screen | What it does |
+|--------|--------------|
+| Daily session (`daily`, from Today) | The mixed session described below |
+| Review (`review`, from Practice) | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
+| Shadowing (`speak`, from Practice) | Pick "my learned phrases" (up to 15, shuffled) or any speak batch. Each phrase plays, then a "your turn" bar runs for about 1.6x the phrase's spoken length, then the learner rates it Again / Close / Nailed it |
+| Listening practice (`practice`, from Practice) | The word plays, the learner picks its meaning from four choices (distractors from the same batch first, then any listen word). Right turns green, a wrong pick red, the romaji appears, and a wrong pick replays the word; a missed word comes back once at the end. Never touches review cards; each pick counts as activity (`practiced`). Without a Japanese voice the romaji shows up front instead |
+
+The header's streak pill updates on every render.
+
+## Daily session
+
+One **Start** on Today builds the whole day's practice (`startDaily` in `app.js`, `buildSession` in `daily.js`) as a queue of steps, each a `new`, `hear` or `say` card:
+
+- **Reviews**: at most `MAX_REVIEWS` (10) due cards, oldest due first, shuffled. A card with audio that has not passed yet (or any `listen` word) is asked by ear with four meanings to pick from (`choicesFor`: same batch first, then same list); a passed phrase is said out loud from its English, revealed with Check, then marked Got it / Missed it. A caught word has no audio, so it is always the say kind.
+- **New cards**: up to 4 (`newAllowance`), capped by what is left of Settings' new-per-day, 2 when more than 10 are due and 0 when more than 20. Never from caught words. Each shows its audio and romaji and is added to review on "I said it" (or as already known with "I already know this one", which grades it Easy and drops its later recall). A new card is placed every third step starting at the third and asked again by ear four steps after it.
+- **Extras**: if the queue is under the goal of `GOAL` (8), it is filled with cards that are not due (`extra`). They count as `practiced` activity and never touch the review schedule.
+- **Misses** go back once at the end of the session. Reviews and new cards write the card with `schedule()` and count `reviews` / `learned`.
+
+A right ear answer moves on by itself after 1.6 s; a wrong one replays the word and waits for Next. The finish screen shows the right-first-time count, the streak, any milestones newly reached, the mission, and (until one is chosen) the anchor question.
+
+### Streak
+
+`streakInfo` in `daily.js`, computed from activity alone (this device's plus `others`, via `activeOn`), so every device agrees and nothing extra is synced. Any one card or logged use keeps the day. One missed day in each run of `REST_EVERY` (7) days is a free rest day: it neither adds to the streak nor ends it; two misses in a row, or a second within the week, end it. Today still pending does not break the streak. A day with at least `GOAL` cards (reviews, learned, spoken, practiced) is a full day.
+
+### Milestones and mission
+
+- Each batch has a `can` line ("Keep a conversation going when you get lost"). A batch is reached (`milestones`) once every item's `best` is at least 2, so a later miss never takes it away. Today shows the next one with progress, and the finish screen announces new ones.
+- The mission (`missionFor`) is one learned speak phrase to use on a person today: the one used least before today, from cards learned before today when any exist, the same all day. "I used it" appends to the existing `used` log and counts `used` activity.
+- The anchor (`settings.anchor`: After my morning coffee, On the train, At lunch, Before bed) is chosen in Settings or after the first session and shown under Start. It is a device setting only and does not sync ([accounts.md](accounts.md)).
+
+XP, badges and leaderboards are left out on purpose.
 
 ## State
 
@@ -28,33 +61,33 @@ One object, saved as JSON in `localStorage` under the key `nihongo.v1` after eve
 
 | Field | Shape | Meaning |
 |-------|-------|---------|
-| `cards` | id → `{ reps, ease, interval, due, lapses, learnedAt, at }` | One entry per card in review. Ids are content item ids, or `c-<id>` for a caught word |
-| `activity` | day → `{ reviews, learned, spoken, used, practiced, at }` | This device's daily counters; with `others`, drive the streak, the weekly chart and "new today" |
+| `cards` | id → `{ reps, best, ease, interval, due, lapses, learnedAt, at }` | One entry per card in review. Ids are content item ids, or `c-<id>` for a caught word. `best` is the longest run of passes (a miss resets `reps`, never `best`); cards saved before it count `reps` as `best` |
+| `activity` | day → `{ reviews, learned, spoken, used, practiced, at }` | This device's daily counters; with `others`, drive the streak, the week row and "new today" |
 | `others` | device → day → counters | Other devices' daily counters, from the account ([accounts.md](accounts.md)) |
 | `used` | `[{ id, day, note, key, at }]` | Real-life use log |
 | `catches` | `[{ id, romaji, english, note, day, inReview, at }]` | Caught words; `id` is a timestamp |
-| `settings` | `{ newPerDay, direction, rate, voice }` | Defaults: 20 per day, `listen`, rate 0.9, automatic voice; `settingsAt` is when a synced one last changed |
+| `settings` | `{ newPerDay, direction, rate, voice, anchor? }` | Defaults: 20 per day, `listen`, rate 0.9, automatic voice, no anchor; `settingsAt` is when a synced one last changed (`voice` and `anchor` never sync) |
 | `deleted` | `"<store>\0<key>"` → ms | Deletes, so they reach the account |
 
 `at` is the time of a record's last change (ms), what the account sync compares. The sign-in lives under `nihongo.account` and the device id under `nihongo.device`, outside this object.
 
-Loading (and importing) merges saved state over a blank one (`normalize`), so new fields get defaults without a migration; a use logged before accounts gets a `key`. Dates are local-time `YYYY-MM-DD` strings. The streak counts consecutive active days and does not break until a whole day passes with no activity.
+Loading (and importing) merges saved state over a blank one (`normalize` in `backup.js`), so new fields get defaults without a migration; a use logged before accounts gets a `key`. Dates are local-time `YYYY-MM-DD` strings (`dayKey`, `addDays`).
 
 Transient per-tab state (the current queue, position, phase) lives in a `session` variable and is dropped on every tab switch.
 
 ## Spaced repetition
 
-SM-2 style, in `schedule()`. Grades map to 1 (again), 3 (hard), 4 (good), 5 (easy). Again resets reps and makes the card due today. A first pass sets 1 day (3 on easy); a second pass 2 / 4 / 6 days by grade; after that the interval grows by the card's ease (x1.2 on hard, ease x1.3 on easy). Ease starts at 2.5 and never drops below 1.3.
+SM-2 style, in `schedule()` (`daily.js`). Grades map to 1 (again), 3 (hard), 4 (good), 5 (easy). Again resets reps and makes the card due today. A first pass sets 1 day (3 on easy); a second pass 2 / 4 / 6 days by grade; after that the interval grows by the card's ease (x1.2 on hard, ease x1.3 on easy). Ease starts at 2.5 and never drops below 1.3.
 
 ## Content
 
-`content.json` holds `batches`, each `{ id, title, list, items }`. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Each item is `{ id, romaji, english, ja }`:
+`content.json` holds `batches`, each `{ id, title, can, list, items }`. `can` is the "You can ..." milestone line shown when the batch is solid. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Each item is `{ id, romaji, english, ja }`:
 
 - `romaji` and `english` are what the learner sees.
 - `ja` (kana) is never displayed. It is only what the voice reads, because text-to-speech cannot pronounce romaji correctly.
 - Ids must be unique and must never change: progress is stored by id, so renaming one silently orphans that card's history.
 
-To add material, add items to a batch or add a new batch. The fast check (`.claude/test-manifest.json`) catches duplicate ids, a missing field and a bad `list` value.
+To add material, add items to a batch or add a new batch. The fast check (`.claude/test-manifest.json`) catches duplicate ids, a missing field (including a batch's `can`) and a bad `list` value.
 
 Romaji conventions in the content: vowels are always *a i u e o*; a doubled consonant (*chotto*, *matte*) is a short pause; a macron (*ō*, *ū*) is a long vowel.
 
@@ -68,7 +101,7 @@ On iPhone a better voice comes from Settings → Accessibility → Spoken Conten
 
 ## Backup
 
-Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (or a bare state object with `cards`), confirms, and replaces this device's progress. Reset erases everything on this device after a confirm (a signed-in device's account keeps its copy).
+Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (`validateBackup` in `backup.js` checks `app` is `nihongo-ears` and the stores have the right shape), confirms, and replaces this device's progress. Reset erases everything on this device after a confirm (a signed-in device's account keeps its copy).
 
 ## API integration
 

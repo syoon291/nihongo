@@ -107,16 +107,21 @@ main:focus-visible, .btn:focus-visible, .tabs button:focus-visible, input:focus-
 .play.sm svg { width: 20px; height: 20px; }
 
 /* ---------- dashboard ---------- */
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 14px 12px; }
-.stat b { display: block; font-size: 26px; line-height: 1.1; letter-spacing: -.02em; }
-.stat span { font-size: 13px; color: var(--muted); }
-.bars { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 120px; padding-top: 6px; }
-.bar { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 6px; }
-.bar i { display: block; width: 100%; max-width: 30px; border-radius: 8px 8px 4px 4px; background: var(--accent); min-height: 3px; }
-.bar i.zero { background: var(--surface-2); }
-.bar small { font-size: 12px; color: var(--muted); }
-.bar.today small { color: var(--ink); font-weight: 700; }
+.btn.big { min-height: 58px; font-size: 18px; }
+.btn[aria-pressed=true] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.today-card > * + * { margin-top: 14px; }
+.mission .row { margin-top: 10px; }
+.mission .t { flex: 1; min-width: 0; }
+.mission .t > * { display: block; }
+.week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 12px; text-align: center; }
+.week i { display: grid; place-items: center; width: 100%; max-width: 34px; aspect-ratio: 1; margin: 0 auto 4px; border-radius: 50%; font-style: normal; font-weight: 700; background: var(--surface-2); color: var(--muted); }
+.week i.full { background: var(--accent); color: var(--accent-ink); }
+.week i.some { background: var(--accent-soft); color: var(--accent); }
+.week i.rest { background: transparent; border: 2px dashed var(--line); }
+.week small { font-size: 12px; color: var(--muted); }
+.week .now small { color: var(--ink); font-weight: 700; }
+.plain summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--good); }
+.cans { margin: 8px 0 0; padding-left: 20px; }
 .progress { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
 
@@ -141,6 +146,21 @@ main:focus-visible, .btn:focus-visible, .tabs button:focus-visible, input:focus-
 .grades .btn small { font-size: 11px; font-weight: 500; color: var(--muted); }
 .grades .again { color: var(--accent); }
 .counter { font-size: 14px; color: var(--muted); text-align: center; margin: 4px 0 10px; }
+
+/* ---------- daily session ---------- */
+.session-top { margin: 6px 0 12px; }
+.actions { margin-top: 12px; }
+.grades.two { grid-template-columns: 1fr 1fr; }
+.grades.two .btn { font-size: 17px; }
+.grades .btn.primary { color: var(--accent-ink); }
+.new-tag { align-self: center; }
+.say-front { font-size: 24px; font-weight: 600; line-height: 1.3; }
+.finish { overflow: hidden; }
+.finish .sun { display: block; width: 72px; height: 72px; margin: 0 auto 14px; border-radius: 50%; background: var(--accent); animation: sunrise .7s cubic-bezier(.2, 1.3, .4, 1) both; }
+.finish .streak-line { margin-top: 10px; font-size: 20px; font-weight: 700; color: var(--accent); }
+.won { border-color: var(--good); color: var(--good); }
+.won b { color: var(--ink); font-size: 18px; }
+@keyframes sunrise { from { transform: translateY(70px) scale(.5); opacity: 0; } }
 
 /* ---------- shadowing ---------- */
 .turn { height: 10px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
@@ -167,10 +187,10 @@ textarea { min-height: 70px; resize: vertical; }
 .seg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; background: var(--surface-2); padding: 4px; border-radius: 14px; gap: 4px; }
 .seg button { border: 0; background: transparent; min-height: 40px; border-radius: 10px; font-weight: 600; font-size: 14px; color: var(--muted); }
 .seg button[aria-pressed=true] { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
-details.card summary { cursor: pointer; font-weight: 700; list-style: none; }
-details.card summary::-webkit-details-marker { display: none; }
-details.card summary::after { content: "+"; float: right; color: var(--muted); }
-details.card[open] summary::after { content: "–"; }
+details.card > summary { cursor: pointer; font-weight: 700; list-style: none; }
+details.card > summary::-webkit-details-marker { display: none; }
+details.card > summary::after { content: "+"; float: right; color: var(--muted); }
+details.card[open] > summary::after { content: "–"; }
 .empty { text-align: center; padding: 30px 16px; color: var(--muted); }
 .empty b { display: block; color: var(--ink); font-size: 18px; margin-bottom: 4px; }
 
@@ -194,7 +214,7 @@ label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; acce
 /* ---------- tab bar ---------- */
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(3, 1fr);
   height: calc(var(--tabs-h) + env(safe-area-inset-bottom));
   padding-bottom: env(safe-area-inset-bottom);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
@@ -204,7 +224,6 @@ label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; acce
 .tabs button { position: relative; border: 0; background: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; color: var(--muted); font-size: 11px; font-weight: 600; }
 .tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tabs button[aria-current=page] { color: var(--accent); }
-.badge { position: absolute; top: 7px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-style: normal; line-height: 18px; text-align: center; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(var(--tabs-h) + 16px + env(safe-area-inset-bottom)); transform: translateX(-50%);

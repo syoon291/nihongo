@@ -14,11 +14,11 @@ Warm paper and ink with a single red accent, built for one-handed use on a phone
 | Token | Role |
 |-------|------|
 | `--bg` | Page background (warm off-white; near-black brown in dark mode) |
-| `--surface`, `--surface-2` | Cards; secondary fills (segmented controls, progress tracks) |
+| `--surface`, `--surface-2` | Cards; secondary fills (segmented controls, progress tracks, empty week dots) |
 | `--ink`, `--muted` | Primary text; secondary text and hints |
 | `--line` | Borders and dividers |
-| `--accent`, `--accent-ink`, `--accent-soft` | Primary buttons, the streak pill, the "Again" grade, destructive actions; text on accent; soft accent fills |
-| `--good` | Success: "in review" / "used" tags, the "your turn" state in shadowing |
+| `--accent`, `--accent-ink`, `--accent-soft` | Primary buttons, the streak pill, the "Again" grade, destructive actions, full-day dots; text on accent; soft accent fills (practised-day dots, a pressed toggle) |
+| `--good` | Success: "in review" / "used" tags, the "your turn" state in shadowing, a milestone just reached (`.won`) |
 | `--warn` | Reserved for warnings; defined in both schemes but not used by any component yet |
 
 Dark mode follows the system (`prefers-color-scheme: dark`), redefining the same tokens. `index.html` sets a matching `theme-color` for each scheme, and `manifest.webmanifest` uses the light background.
@@ -28,15 +28,17 @@ Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surface
 ## Components
 
 - **Card** (`.card`), with `.flash` for the big study card (romaji large, English under it, a hint line) and `.empty` for end-of-session and empty states.
-- **Buttons** (`.btn`): `.primary`, `.ghost`, `.sm`, `.block` (full width). Grade rows (`.grades`) are an equal-width grid.
+- **Buttons** (`.btn`): `.primary`, `.ghost`, `.sm`, `.block` (full width), `.big` (58px: Start, Next); `aria-pressed=true` gives any button the pressed look (the anchor picker). Grade rows (`.grades`) are an equal-width grid; `.grades.two` is the Missed it / Got it pair.
 - **Play button** (`.play`): the round audio control on study cards.
 - **Answer choices** (`.choices`): a stacked grid of `.btn`s for listening practice; after a pick they are disabled, the right one marked `.right` (`--good`), a wrong pick `.wrong` (`--accent`), the rest dimmed.
 - **Lists** (`.list`, `.batch-btn`) with a trailing `.tag` (`.good` variant).
 - **Segmented control** (`.seg`) for review direction; `aria-pressed` marks the choice.
-- **Progress** (`.progress`), weekly bars (`.bars`), the shadowing turn bar (`.turn`, animated over `--dur`).
-- **Account panel** (a `details.card` on Home): `.facts` (label left, value right), `.privacy` (the collapsible privacy note), `label.check` (a checkbox row), `.msg` status lines (`.good` / `.bad`, hidden when empty), and `.btn.danger` for Delete my account (accent text).
+- **Progress** (`.progress`), the shadowing turn bar (`.turn`, animated over `--dur`).
+- **Today** (`.today-card`, `.mission`, `.week`, `.cans`): the Start card, the mission row (phrase left, button right), the seven-day row of round dots (`.full` accent, `.some` soft accent, `.rest` dashed outline, empty grey; today's letter bold) and the `.plain` collapsible list of milestones reached. There is no stats grid, bar chart or due badge: Today shows no backlog number on purpose.
+- **Daily session** (`.session-top` with the close button and progress bar, `.say-front` the English prompt, `.new-tag`, `.actions`) and its finish screen (`.finish` with the rising `.sun` and `.streak-line`; the sunrise animation is the only celebration, no confetti or points).
+- **Account panel** (a `details.card` on Today, closed unless there is something to do or read; the card summary marker rules use `details.card > summary` so nested summaries are unaffected): `.facts` (label left, value right), `.privacy` (the collapsible privacy note), `label.check` (a checkbox row), `.msg` status lines (`.good` / `.bad`, hidden when empty), and `.btn.danger` for Delete my account (accent text).
 - **Toast** (`.toast`): short status messages, gone after about two seconds.
-- **Bottom tabs** (`.tabs`): icon + label, `aria-current="page"` on the active one, a numeric badge on Review.
+- **Bottom tabs** (`.tabs`): three equal columns (Today, Practice, Real life), icon + label, `aria-current="page"` on the active one, no badge.
 
 ## Focus
 

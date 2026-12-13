@@ -111,9 +111,11 @@ export function accountHTML() {
       </div>
       ${PRIVACY}`;
   }
+  // Closed until there is something to do or read; a redraw keeps it as the person left it.
+  const open = !!(a.error || note.msg || busy || pendingEmail || (a.session && !a.owner) || globalThis.document?.getElementById?.("account")?.open);
   const head = a.session ? (a.error ? "Account · sync failed" : "Account · signed in") : "Account";
   return `
-  <details class="card" id="account"${a.session && !a.error && !note.msg ? "" : " open"}>
+  <details class="card" id="account"${open ? " open" : ""}>
     <summary>${head}</summary>
     <div class="stack" style="margin-top:14px">${body}${status}</div>
   </details>`;

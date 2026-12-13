@@ -1,8 +1,8 @@
 // Offline support: the app shell is cached on install; content.json is
 // refreshed from the network when online and served from cache when not.
-const CACHE = "nihongo-v3";
+const CACHE = "nihongo-v4";
 const FETCH_TIMEOUT_MS = 2500;
-const SHELL = ["./", "index.html", "styles.css", "app.js", "backup.js", "account.js", "account-view.js", "account-config.js", "content.json", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
+const SHELL = ["./", "index.html", "styles.css", "app.js", "backup.js", "daily.js", "account.js", "account-view.js", "account-config.js", "content.json", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(

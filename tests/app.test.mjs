@@ -131,7 +131,7 @@ function loadSW({ fetchImpl, cacheStore = new Map(), timers } = {}) {
 
   const caches = {
     async open() { return cacheObj; },
-    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v3"]; },
+    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v4"]; },
     async delete(k) { deletedCaches.push(k); return true; },
     async match(req) {
       const url = typeof req === "string" ? new URL(req, "https://example.test/").href : req.url;
@@ -335,11 +335,11 @@ test("index.html uses dedicated #announcer live region and accessible nav contro
 
   const nav = html.match(/<nav\b[^>]*class="tabs"[\s\S]*?<\/nav>/)?.[0] || "";
   const buttons = [...nav.matchAll(/<button\b([^>]*)>/g)];
-  assert.equal(buttons.length, 5);
+  assert.equal(buttons.length, 3);
   for (const [, attrs] of buttons) assert.match(attrs, /\btype="button"/);
 
   const svgs = [...nav.matchAll(/<svg\b([^>]*)>/g)];
-  assert.equal(svgs.length, 5);
+  assert.equal(svgs.length, 3);
   for (const [, attrs] of svgs) assert.match(attrs, /\baria-hidden="true"/);
 });
 
@@ -349,6 +349,9 @@ import { setAccountHooks, markDirty, accountAutoSync } from "../account-view.js"
 test("account-view tolerates localStorage QuotaExceededError and suppresses leaving abort errors", async () => {
   const prevStorageDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
   const prevFetch = globalThis.fetch;
+  // Node 20 (CI) has no navigator global; newer versions do.
+  const addedNavigator = !("navigator" in globalThis);
+  if (addedNavigator) globalThis.navigator = { onLine: true };
   const store = new Map();
   let throwOnSet = false;
   Object.defineProperty(globalThis, "localStorage", {
@@ -399,5 +402,6 @@ test("account-view tolerates localStorage QuotaExceededError and suppresses leav
     if (prevStorageDesc) Object.defineProperty(globalThis, "localStorage", prevStorageDesc);
     else delete globalThis.localStorage;
     globalThis.fetch = prevFetch;
+    if (addedNavigator) delete globalThis.navigator;
   }
 });
