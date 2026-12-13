@@ -11,20 +11,24 @@ status: current
 
 # Frontend
 
-The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice) keep that tab lit (`TAB_OF`).
+The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice, the word list) keep that tab lit (`TAB_OF`). Settings is its own screen, opened from the header button.
+
+A running session is full-screen: `go()`/`render()` set `body.immersive` (header and tabs hidden) for the daily session and for a batch lesson, Shadowing or listening practice once its queue is running. Only screens with their own exit are immersive, so full Review keeps its tabs. After every `go()` except the first load, focus moves to `main`. A redraw of the same screen (a sync landing, a logged use) keeps open panels, typed text, checkbox state and focus in the Account panel and the word search.
 
 ## Sections
 
 | Tab | What it does |
 |-----|--------------|
-| Today (`home`) | Greeting by time of day and one line of encouragement. A Today card (progress toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it), the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), the next "You can ..." milestone with a progress bar and a collapsed list of those already reached, the Settings & backup panel, and the Account panel ([accounts.md](accounts.md)). No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
-| Practice (`learn`) | Extra practice, never required. Buttons for Review (everything due) and Shadowing, the batch list with progress and a speak/listen tag (listen batches also have a Practice button), and a Listening practice card (up to 15 learned listen words, needs at least 2). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
+| Today (`home`) | An illustrated hero (inline SVG scene, morning, day or night by the hour via `dayPart`) with the greeting and one line of encouragement, a progress ring toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it. Below: the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), and the next "You can ..." milestone with a progress bar and a collapsed list of those already reached. No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
+| Practice (`learn`) | Extra practice, never required. A hub of four mode tiles (Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
 | Real life (`life`) | Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
 
 Screens reached from the tabs:
 
 | Screen | What it does |
 |--------|--------------|
+| Settings (`settings`, header button) | The Settings & backup panel and the Account panel ([accounts.md](accounts.md)), with a back button to Today. The header button shows a dot, and its label becomes "Settings: the last sync failed", when `accountProblem()` (`account-view.js`) is true. An email sign-in link lands here |
+| Word list (`words`, from Practice) | Every phrase in the app grouped by batch, searchable (romaji, English and words note, accents ignored), each with a play button and a "learned" tag, plus a link to the owner's private claude.ai page with the full 1,000-word list, which opens only for the owner's sign-in |
 | Daily session (`daily`, from Today) | The mixed session described below |
 | Review (`review`, from Practice) | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
 | Shadowing (`speak`, from Practice) | Pick "my learned phrases" (up to 15, shuffled) or any speak batch. Each phrase plays, then a "your turn" bar runs for about 1.6x the phrase's spoken length, then the learner rates it Again / Close / Nailed it |
@@ -81,13 +85,16 @@ SM-2 style, in `schedule()` (`daily.js`). Grades map to 1 (again), 3 (hard), 4 (
 
 ## Content
 
-`content.json` holds `batches`, each `{ id, title, can, list, items }`. `can` is the "You can ..." milestone line shown when the batch is solid. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Each item is `{ id, romaji, english, ja }`:
+`content.json` holds `batches` (21, 273 items), each `{ id, title, can, icon, list, items }`. `can` is the "You can ..." milestone line shown when the batch is solid. `icon` is the short glyph on the batch's lesson tile. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Batches b10 to b21 teach common spoken words inside short phrases. Each item is `{ id, romaji, english, ja, words? }`:
 
 - `romaji` and `english` are what the learner sees.
 - `ja` (kana) is never displayed. It is only what the voice reads, because text-to-speech cannot pronounce romaji correctly.
+- `words` (optional) is a note on the common words in the phrase, written `word = meaning`, several joined with ` · ` ("gohan = meal, rice"). It shows under the meaning, and in a listening question only after the answer; the word list always shows it.
 - Ids must be unique and must never change: progress is stored by id, so renaming one silently orphans that card's history.
 
-To add material, add items to a batch or add a new batch. The fast check (`.claude/test-manifest.json`) catches duplicate ids, a missing field (including a batch's `can`) and a bad `list` value.
+To add material, add items to a batch or add a new batch. The fast check (`.claude/test-manifest.json`) catches duplicate ids, a missing field (including a batch's `can` and `icon`) and a bad `list` value. `tests/daily.test.mjs` checks that `ja` is kana only (no kanji), that nothing the learner sees holds Japanese script, and that every `words` note reads as `word = meaning`.
+
+Word choice for the common-word batches was informed by NINJAL's CEJC word-frequency list, which is licensed CC BY-NC-ND. The phrases and meanings are our own. This repo is public: never add that list's ranks, counts or any copy of it to it, in content or docs.
 
 Romaji conventions in the content: vowels are always *a i u e o*; a doubled consonant (*chotto*, *matte*) is a short pause; a macron (*ō*, *ū*) is a long vowel.
 

@@ -166,8 +166,11 @@ function go(next, opts = {}) {
   clearTimeout(dailyTimer);
   tab = next; session = opts.session ?? null;
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[tab] || tab) ? "page" : "false");
+  const first = renderedTab === null;
   render();
   window.scrollTo(0, 0);
+  // The clicked button is gone: keep keyboard and screen-reader users at the new screen. Not on the first load, where it would draw the focus ring.
+  if (!first) $view.focus({ preventScroll: true });
 }
 let renderedTab = null;
 function render() {
@@ -178,9 +181,23 @@ function render() {
   // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
   const panel = (d) => d.id || d.className;
   const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
+  // Typed text and the focus in the Account panel and the word search survive too (a sync can land half way through typing).
+  const keep = "#account input[id], input[data-word-search]";
+  const typed = renderedTab === tab ? [...$view.querySelectorAll(keep)].map((el) => [el.id, el.type === "checkbox" ? el.checked : el.value, el.dataset.rev]) : [];
+  const f = typed.length && document.activeElement?.matches?.(keep) ? document.activeElement : null;
+  const focus = f && { id: f.id, a: f.selectionStart, b: f.selectionEnd };
   $view.innerHTML = views[tab]();
   renderedTab = tab;
   for (const d of $view.querySelectorAll("details")) if (open.has(panel(d))) d.open = true;
+  for (const [id, v, rev] of typed) {
+    const el = document.getElementById(id);
+    if (!el || el.dataset.rev !== rev) continue; // a spent code stays gone
+    if (typeof v === "boolean") el.checked = v; else el.value = v;
+  }
+  const q = $view.querySelector("[data-word-search]");
+  if (q?.value) filterWords(q.value);
+  const back = focus && document.getElementById(focus.id);
+  if (back && !back.disabled) { back.focus({ preventScroll: true }); try { back.setSelectionRange(focus.a, focus.b); } catch {} }
 }
 
 // ------------------------------------------------------------------ HOME

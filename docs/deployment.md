@@ -23,7 +23,7 @@ The service worker (`sw.js`) caches the app shell on install and then serves eve
 
 - An installed app picks up new code and phrases the next time it opens online; no cache-name bump is needed for ordinary changes.
 - Offline, it serves the last cached copy; any unknown path falls back to `index.html`.
-- Changing the cache name (`CACHE` in `sw.js`, now `nihongo-v4`) makes the next activation delete every older cache. Do that only when old cached files must be dropped, for example after removing or renaming a shell file.
+- Changing the cache name (`CACHE` in `sw.js`, now `nihongo-v6`) makes the next activation delete every older cache. Do that only when old cached files must be dropped, for example after removing or renaming a shell file.
 
 `content.json` is also fetched with `no-cache` by the app itself, so phrase changes are never held back by the HTTP cache.
 
