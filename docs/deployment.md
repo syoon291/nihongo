@@ -13,17 +13,17 @@ GitHub Pages, published by the `Pages` GitHub Actions workflow (`.github/workflo
 
 ## Build
 
-No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), runs the unit tests, copies an explicit list of app files (`index.html`, `app.js`, `account.js`, `account-view.js`, `account-config.js`, `styles.css`, `sw.js`, `content.json`, `manifest.webmanifest`, `icons/`) into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
+No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), runs the unit tests, copies an explicit list of app files (`index.html`, `app.js`, `backup.js`, `daily.js`, `account.js`, `account-view.js`, `account-config.js`, `styles.css`, `sw.js`, `content.json`, `manifest.webmanifest`, `icons/`) into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
 
-A new file the app loads must be added to that copy step. The fast check fails when a file `sw.js` precaches is missing from it.
+A new file the app loads must be added to that copy step. The fast check fails when a file `sw.js` precaches is missing from it, and when a module imports a file `sw.js` does not precache.
 
 ## How updates reach learners
 
-The service worker (`sw.js`) caches the app shell on install and then serves every same-origin GET **network first**, refreshing the cache from each response and falling back to the cache only when offline. So:
+The service worker (`sw.js`) caches the app shell on install and then serves every same-origin GET **network first** (revalidated with `no-cache`, so Pages' max-age never serves stale code), caching only 200 responses and falling back to the cache when offline or when the network takes longer than 2.5 s. So:
 
 - An installed app picks up new code and phrases the next time it opens online; no cache-name bump is needed for ordinary changes.
 - Offline, it serves the last cached copy; any unknown path falls back to `index.html`.
-- Changing the cache name (`CACHE` in `sw.js`) makes the next activation delete every older cache. Do that only when old cached files must be dropped, for example after removing or renaming a shell file.
+- Changing the cache name (`CACHE` in `sw.js`, now `nihongo-v4`) makes the next activation delete every older cache. Do that only when old cached files must be dropped, for example after removing or renaming a shell file.
 
 `content.json` is also fetched with `no-cache` by the app itself, so phrase changes are never held back by the HTTP cache.
 

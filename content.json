@@ -5,6 +5,7 @@
     {
       "id": "b1",
       "title": "Survival & understanding",
+      "can": "Keep a conversation going when you get lost",
       "list": "speak",
       "items": [
         { "id": "b1-01", "romaji": "Wakaranai", "english": "I don't understand", "ja": "わからない" },
@@ -23,6 +24,7 @@
     {
       "id": "b2",
       "title": "Reactions",
+      "can": "React naturally while someone talks",
       "list": "speak",
       "items": [
         { "id": "b2-01", "romaji": "Un / Ē", "english": "Yeah", "ja": "うん。ええ。" },
@@ -40,6 +42,7 @@
     {
       "id": "b3",
       "title": "Questions",
+      "can": "Ask what, where, when, who and how much",
       "list": "speak",
       "items": [
         { "id": "b3-01", "romaji": "Kore nani?", "english": "What's this?", "ja": "これ なに？" },
@@ -54,6 +57,7 @@
     {
       "id": "b4",
       "title": "Daily situations",
+      "can": "Get through a konbini, a train ride and a hello",
       "list": "speak",
       "items": [
         { "id": "b4-01", "romaji": "Fukuro wa iranai desu", "english": "No bag needed (konbini)", "ja": "ふくろは いらないです" },
@@ -70,6 +74,7 @@
     {
       "id": "b5",
       "title": "Core verbs",
+      "can": "Pick out the main verb when people talk",
       "list": "listen",
       "items": [
         { "id": "b5-01", "romaji": "suru", "english": "to do", "ja": "する" },
@@ -88,6 +93,7 @@
     {
       "id": "b6",
       "title": "Particles",
+      "can": "Hear the little words that hold a sentence together",
       "list": "listen",
       "items": [
         { "id": "b6-01", "romaji": "wa", "english": "topic marker (as for…)", "ja": "わ" },
@@ -110,6 +116,7 @@
     {
       "id": "b7",
       "title": "Pointing & question words",
+      "can": "Follow this, that, what and why",
       "list": "listen",
       "items": [
         { "id": "b7-01", "romaji": "kore", "english": "this (near me)", "ja": "これ" },
@@ -123,6 +130,7 @@
     {
       "id": "b8",
       "title": "Fillers & casual words",
+      "can": "Understand fillers and casual words",
       "list": "listen",
       "items": [
         { "id": "b8-01", "romaji": "E?", "english": "Huh? / what?", "ja": "え？" },
@@ -139,6 +147,7 @@
     {
       "id": "b9",
       "title": "Casual contractions",
+      "can": "Follow friends talking casually",
       "list": "listen",
       "items": [
         { "id": "b9-01", "romaji": "Tabeteru", "english": "(I'm) eating — -teru = -te iru, doing now", "ja": "たべてる" },

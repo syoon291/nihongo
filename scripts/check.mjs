@@ -8,7 +8,7 @@ import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
 // The app's modules load as ES modules; sw.js is a classic service worker script.
-const MODULES = ["app.js", "backup.js", "account.js", "account-view.js", "account-config.js"];
+const MODULES = ["app.js", "backup.js", "daily.js", "account.js", "account-view.js", "account-config.js"];
 for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["sw.js", []]]) {
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
@@ -21,7 +21,7 @@ if (!Array.isArray(data.batches)) fail("content.json has no batches array");
 
 const seen = new Set();
 for (const b of data.batches) {
-  if (!b.id || !b.title) fail(`a batch is missing id or title`);
+  if (!b.id || !b.title || !b.can) fail(`a batch is missing id, title or can`);
   if (!["speak", "listen"].includes(b.list)) fail(`batch ${b.id}: list must be "speak" or "listen"`);
   if (seen.has(b.id)) fail(`duplicate batch id ${b.id}`);
   seen.add(b.id);

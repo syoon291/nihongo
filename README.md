@@ -4,11 +4,10 @@ A personal Japanese **speaking and listening** trainer: romaji only, audio first
 
 ## What it does
 
-- Learn phrase batches card by card: hear each one, say it out loud, add it to review.
-- Review with spaced repetition, either hearing the Japanese and recalling the meaning or seeing the meaning and saying it.
-- Shadow phrases out loud with a timed "your turn" prompt, then rate yourself.
-- Log phrases you actually used on people, and catch words you hear in the wild to review later.
-- Track a daily streak and a week of activity.
+- One tap starts a short daily session: a few due reviews and new phrases, heard and said out loud, scheduled with spaced repetition.
+- Keep a forgiving streak (one phrase keeps the day, one rest day a week is free) and see "You can ..." milestones as each batch becomes solid.
+- Get one real-life mission a day: a phrase to use on a person, logged in a tap. Catch words you hear in the wild to review later.
+- Practise more when you want: learn batches, review, shadowing with a timed "your turn", listening quizzes.
 - Keep progress on your device first, with export and import for backup. An optional, invite-only account (email-code sign-in) syncs it across your devices; the voice setting stays per device.
 
 ## Surfaces and stack
