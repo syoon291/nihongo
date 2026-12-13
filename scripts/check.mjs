@@ -21,7 +21,7 @@ if (!Array.isArray(data.batches)) fail("content.json has no batches array");
 
 const seen = new Set();
 for (const b of data.batches) {
-  if (!b.id || !b.title || !b.can) fail(`a batch is missing id, title or can`);
+  if (!b.id || !b.title || !b.can || !b.icon) fail(`a batch is missing id, title, can or icon`);
   if (!["speak", "listen"].includes(b.list)) fail(`batch ${b.id}: list must be "speak" or "listen"`);
   if (seen.has(b.id)) fail(`duplicate batch id ${b.id}`);
   seen.add(b.id);

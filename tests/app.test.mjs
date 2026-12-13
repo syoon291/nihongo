@@ -131,7 +131,7 @@ function loadSW({ fetchImpl, cacheStore = new Map(), timers } = {}) {
 
   const caches = {
     async open() { return cacheObj; },
-    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v5"]; },
+    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v6"]; },
     async delete(k) { deletedCaches.push(k); return true; },
     async match(req) {
       const url = typeof req === "string" ? new URL(req, "https://example.test/").href : req.url;

@@ -16,6 +16,8 @@ const AUTO_EVERY_MS = 15 * 60 * 1000;
 let hooks = { getState: () => ({}), setState: () => {}, deviceId: () => "", blank: () => ({}), render: () => {} };
 export function setAccountHooks(h) { hooks = { ...hooks, ...h }; }
 export const accountsOn = () => configured(CFG);
+// The last sync failed: the Settings button shows a dot.
+export const accountProblem = () => accountsOn() && !!acct().error;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 

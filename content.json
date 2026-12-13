@@ -4,6 +4,7 @@
   "batches": [
     {
       "id": "b1",
+      "icon": "🛟",
       "title": "Survival & understanding",
       "can": "Keep a conversation going when you get lost",
       "list": "speak",
@@ -23,6 +24,7 @@
     },
     {
       "id": "b2",
+      "icon": "😮",
       "title": "Reactions",
       "can": "React naturally while someone talks",
       "list": "speak",
@@ -41,6 +43,7 @@
     },
     {
       "id": "b3",
+      "icon": "❓",
       "title": "Questions",
       "can": "Ask what, where, when, who and how much",
       "list": "speak",
@@ -56,6 +59,7 @@
     },
     {
       "id": "b4",
+      "icon": "🏪",
       "title": "Daily situations",
       "can": "Get through a konbini, a train ride and a hello",
       "list": "speak",
@@ -73,6 +77,7 @@
     },
     {
       "id": "b5",
+      "icon": "🏃",
       "title": "Core verbs",
       "can": "Pick out the main verb when people talk",
       "list": "listen",
@@ -92,6 +97,7 @@
     },
     {
       "id": "b6",
+      "icon": "🧩",
       "title": "Particles",
       "can": "Hear the little words that hold a sentence together",
       "list": "listen",
@@ -115,6 +121,7 @@
     },
     {
       "id": "b7",
+      "icon": "👉",
       "title": "Pointing & question words",
       "can": "Follow this, that, what and why",
       "list": "listen",
@@ -129,6 +136,7 @@
     },
     {
       "id": "b8",
+      "icon": "💭",
       "title": "Fillers & casual words",
       "can": "Understand fillers and casual words",
       "list": "listen",
@@ -146,6 +154,7 @@
     },
     {
       "id": "b9",
+      "icon": "⚡️",
       "title": "Casual contractions",
       "can": "Follow friends talking casually",
       "list": "listen",
@@ -161,6 +170,7 @@
     },
     {
       "id": "b10",
+      "icon": "👋",
       "title": "People around you",
       "can": "Talk about who people are",
       "list": "speak",
@@ -183,6 +193,7 @@
     },
     {
       "id": "b11",
+      "icon": "⏰",
       "title": "Today, now, later",
       "can": "Say when something happens",
       "list": "speak",
@@ -205,6 +216,7 @@
     },
     {
       "id": "b12",
+      "icon": "📍",
       "title": "Here and there",
       "can": "Point people to the right place",
       "list": "speak",
@@ -227,6 +239,7 @@
     },
     {
       "id": "b13",
+      "icon": "🙋",
       "title": "Want, can, must not",
       "can": "Say what you want and what you can do",
       "list": "speak",
@@ -248,6 +261,7 @@
     },
     {
       "id": "b14",
+      "icon": "💴",
       "title": "How much, how many",
       "can": "Handle prices, numbers and amounts",
       "list": "speak",
@@ -272,6 +286,7 @@
     },
     {
       "id": "b15",
+      "icon": "🎨",
       "title": "What's it like?",
       "can": "Describe things and people",
       "list": "speak",
@@ -295,6 +310,7 @@
     },
     {
       "id": "b16",
+      "icon": "👂",
       "title": "Nodding along",
       "can": "Catch the sounds people make while listening",
       "list": "listen",
@@ -318,6 +334,7 @@
     },
     {
       "id": "b17",
+      "icon": "🤔",
       "title": "Maybe, probably, not really",
       "can": "Sound natural instead of too direct",
       "list": "speak",
@@ -338,6 +355,7 @@
     },
     {
       "id": "b18",
+      "icon": "🎁",
       "title": "Give, get and ask",
       "can": "Ask for favours and thank people",
       "list": "speak",
@@ -361,6 +379,7 @@
     },
     {
       "id": "b19",
+      "icon": "🍙",
       "title": "Everyday doing",
       "can": "Talk about your day",
       "list": "speak",
@@ -382,6 +401,7 @@
     },
     {
       "id": "b20",
+      "icon": "🔗",
       "title": "Joining ideas",
       "can": "Follow how people link their thoughts",
       "list": "listen",
@@ -407,6 +427,7 @@
     },
     {
       "id": "b21",
+      "icon": "🍻",
       "title": "Casual talk between friends",
       "can": "Keep up when friends talk fast",
       "list": "listen",
