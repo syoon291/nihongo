@@ -111,3 +111,11 @@ test("mission: a speak phrase, the same all day even once used, least used first
   const c = missionFor({ cards, items, used: [{ id: a.item.id, day: addDays(T, -1) }], today: T });
   assert.notEqual(c.item.id, a.item.id);
 });
+
+test("content: what the voice reads is kana only, and a words note reads as word = meaning", () => {
+  for (const it of items) {
+    assert.ok(!/[\u4e00-\u9fff]/.test(it.ja), `${it.id} has kanji`);
+    assert.ok(!/[\u3040-\u30ff\u4e00-\u9fff]/.test(it.romaji + it.english + (it.words || "")), `${it.id} shows Japanese script`);
+    if (it.words !== undefined) for (const w of it.words.split(" · ")) assert.match(w, /^\S.* = \S/, it.id);
+  }
+});

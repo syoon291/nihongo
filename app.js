@@ -138,6 +138,8 @@ function toast(msg) {
   setTimeout(() => t.remove(), 2200);
   announce(msg);
 }
+// The common words inside a phrase, under its meaning.
+const wordsHTML = (it) => (it.words ? `<div class="words">${esc(it.words)}</div>` : "");
 function batchProgress(b) {
   const n = b.items.filter((it) => state.cards[it.id]).length;
   return { n, total: b.items.length, done: n === b.items.length };
@@ -155,7 +157,7 @@ function updateChrome() {
 let tab = "home";
 let session = null; // per-tab transient state
 // Screens opened from another tab keep that tab lit.
-const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn" };
+const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", words: "learn" };
 function go(next, opts = {}) {
   if ("speechSynthesis" in window) speechSynthesis.cancel();
   clearTimeout(speakTimer);
@@ -168,7 +170,7 @@ function go(next, opts = {}) {
 let renderedTab = null;
 function render() {
   updateChrome();
-  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice };
+  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, words: viewWords };
   // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
   const panel = (d) => d.id || d.className;
   const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
@@ -319,7 +321,7 @@ function viewDaily() {
   if (!it) { setTimeout(() => { if (session === s && s.steps[s.i] === step) nextStep(s); }); return ""; } // a sync removed it mid-session; openStep skips it
   const play = it.ja ? `<button class="play" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>` : "";
   const top = `<div class="row session-top"><button class="btn sm ghost" data-go="home" aria-label="Stop for now">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${s.steps.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.steps.length) * 100}%"></i></div></div>`;
-  const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>`;
+  const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}`;
   if (step.kind === "new") return `${top}
   <div class="card flash"><span class="tag good new-tag">new</span>${play}${both}<div class="hint">Listen, then say it out loud twice.</div></div>
   <div class="stack actions"><button class="btn primary block big" data-daily-new="4">I said it</button><button class="btn block ghost" data-daily-new="5">I already know this one</button></div>`;
@@ -327,7 +329,7 @@ function viewDaily() {
     s.choices ||= choicesFor(it, allItems()); // the first screen is drawn before openStep picks them
     const answered = s.picked !== null, right = s.picked === step.id;
     return `${top}
-  <div class="card flash">${play}${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}
+  <div class="card flash">${play}${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}${answered ? wordsHTML(it) : ""}
     <div class="hint">${answered ? (right ? "Right." : "Not quite. It comes back at the end.") : s.noAudio ? "No Japanese voice here, so read it. What does it mean?" : "What does it mean?"}</div></div>
   <div class="choices" role="group" aria-label="Meanings">${s.choices.filter((cid) => itemOf(cid)).map((cid) => `<button class="btn block ${!answered ? "" : cid === step.id ? "right" : cid === s.picked ? "wrong" : ""}" data-daily-pick="${cid}" ${answered ? "disabled" : ""}>${esc(itemOf(cid).english)}</button>`).join("")}</div>
   ${answered ? `<button class="btn primary block big" style="margin-top:12px" data-daily-next>Next</button>` : ""}`;
@@ -363,6 +365,7 @@ function viewLearn() {
   <div class="stack">
     <button class="btn block" data-go="review">Review everything due (${dueIds().length})</button>
     <button class="btn block" data-go="speak">Shadow out loud</button>
+    <button class="btn block" data-go="words">Word list</button>
   </div>
   <h3>Phrases</h3>
   <p class="sub small">${left ? `${left} new card${left === 1 ? "" : "s"} left in today's goal.` : "Today's new-card goal is done. Extra is fine, but reviews matter more."} Speak batches are phrases to say; listen batches are words to recognize.</p>
@@ -400,7 +403,7 @@ function viewLearnCard() {
   <div class="card flash" style="margin-top:10px">
     <button class="play" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>
     <div class="romaji">${esc(it.romaji)}</div>
-    <div class="english">${esc(it.english)}</div>
+    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}
     <div class="hint">Say it out loud twice after the audio.</div>
   </div>
   <div class="stack" style="margin-top:12px">
@@ -433,7 +436,7 @@ function viewReview() {
     : `<div class="english" style="font-size:24px;color:var(--ink)">${esc(it.english)}</div><div class="hint">Say it in Japanese, out loud.</div>`;
   const back = `
     <div class="romaji">${esc(it.romaji)}</div>
-    <div class="english">${esc(it.english)}</div>
+    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}
     ${it.ja ? `<button class="play sm" style="margin:6px auto 0" data-play="${id}" aria-label="Play audio">${PLAY}</button>` : `<div class="hint">No audio for your own words</div>`}`;
   const c = state.cards[id];
   const preview = (g) => { const n = schedule(c, g); return g < 3 ? "again" : n.interval === 1 ? "1 day" : `${n.interval} days`; };
@@ -559,6 +562,34 @@ function viewPractice() {
     }).join("")}
   </div>
   ${answered ? `<button class="btn primary block" style="margin-top:12px" data-practice-next>Next</button>` : ""}`;
+}
+
+// ------------------------------------------------------------------ WORD LIST (look anything up, hear it)
+const WORDS_1000 = "https://claude.ai/artifact/WSmEH7KhvmzMxCizxd5Xat"; // private: opens only for the owner's claude.ai account
+const plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function viewWords() {
+  return `
+  <button class="btn sm ghost" data-go="learn">← Practice</button>
+  <h2>Word list</h2>
+  <p class="sub">Every phrase in the app, with the common words inside it.</p>
+  <label for="word-q" class="visually-hidden">Search</label>
+  <input id="word-q" type="search" placeholder="Search romaji or English" autocomplete="off" autocapitalize="none" data-word-search>
+  <p class="small muted" id="word-count" role="status">${items.size} phrases</p>
+  ${batches.map((b) => `<section data-word-group><h3>${esc(b.title)}</h3><ul class="list">${b.items.map((it) => `
+    <li data-find="${esc(plain(`${it.romaji} ${it.english} ${it.words || ""}`))}"><button class="play sm" data-play="${it.id}" aria-label="Play ${esc(it.romaji)}">${PLAY}</button>
+      <span class="t"><b>${esc(it.romaji)}</b><span>${esc(it.english)}</span>${it.words ? `<span class="words">${esc(it.words)}</span>` : ""}</span>${state.cards[it.id] ? `<span class="tag good">learned</span>` : ""}</li>`).join("")}</ul></section>`).join("")}
+  <section class="card" style="margin-top:22px"><b>The 1,000 most spoken words</b><p class="small muted" style="margin:4px 0 12px">The owner's full study list, in order of use. It opens on claude.ai and needs the owner's sign-in.</p>
+    <a class="btn block" href="${WORDS_1000}" target="_blank" rel="noopener noreferrer">Open the 1,000 list</a></section>`;
+}
+function filterWords(q) {
+  const want = plain(q.trim());
+  let n = 0;
+  for (const g of $view.querySelectorAll("[data-word-group]")) {
+    let any = false;
+    for (const li of g.querySelectorAll("li")) { const hit = li.dataset.find.includes(want); li.hidden = !hit; if (hit) { any = true; n++; } }
+    g.hidden = !any;
+  }
+  document.getElementById("word-count").textContent = `${n} phrase${n === 1 ? "" : "s"}`;
 }
 
 // ------------------------------------------------------------------ REAL LIFE (log + word catcher)
@@ -748,6 +779,8 @@ $view.addEventListener("click", (e) => {
     state = blank(); indexCatches(); save(); go("home"); toast("Reset."); return;
   }
 });
+
+$view.addEventListener("input", (e) => { if ("wordSearch" in e.target.dataset) filterWords(e.target.value); });
 
 $view.addEventListener("change", (e) => {
   const el = e.target;

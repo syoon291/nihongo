@@ -125,6 +125,10 @@ main:focus-visible, .btn:focus-visible, .tabs button:focus-visible, input:focus-
 .progress { height: 8px; border-radius: 99px; background: var(--surface-2); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--accent); border-radius: inherit; transition: width .3s ease; }
 
+.words { font-size: 14px; color: var(--good); font-weight: 600; }
+[hidden] { display: none !important; }
+a.btn { color: inherit; text-decoration: none; }
+
 /* ---------- lists ---------- */
 .list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
 .list li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-top: 1px solid var(--line); }
@@ -132,6 +136,7 @@ main:focus-visible, .btn:focus-visible, .tabs button:focus-visible, input:focus-
 .list .t { flex: 1; min-width: 0; }
 .list .t b { display: block; font-weight: 600; }
 .list .t span { display: block; font-size: 14px; color: var(--muted); }
+.list .t span.words { color: var(--good); }
 .tag { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
 .tag.good { background: color-mix(in srgb, var(--good) 18%, transparent); color: var(--good); }
 .batch-btn { width: 100%; text-align: left; border: 0; background: none; padding: 0; display: flex; align-items: center; gap: 12px; }
@@ -179,7 +184,7 @@ main:focus-visible, .btn:focus-visible, .tabs button:focus-visible, input:focus-
 
 /* ---------- forms ---------- */
 label { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
-input[type=text], input[type=email], input[type=number], textarea, select {
+input[type=text], input[type=search], input[type=email], input[type=number], textarea, select {
   width: 100%; min-height: 46px; padding: 10px 12px; border-radius: 12px;
   border: 1px solid var(--line); background: var(--surface); font-size: 16px;
 }
