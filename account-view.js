@@ -16,6 +16,8 @@ const AUTO_EVERY_MS = 15 * 60 * 1000;
 let hooks = { getState: () => ({}), setState: () => {}, deviceId: () => "", blank: () => ({}), render: () => {} };
 export function setAccountHooks(h) { hooks = { ...hooks, ...h }; }
 export const accountsOn = () => configured(CFG);
+// The last sync failed: the Settings button shows a dot.
+export const accountProblem = () => accountsOn() && !!acct().error;
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -37,6 +39,8 @@ function setAcct(patch) {
 let busy = false;
 let note = { msg: "", tone: "" };
 let pendingEmail = "";
+// Bumped when the typed code is spent (a new code, a failed one): app.js's redraw then does not put the old text back.
+let codeRev = 0;
 const say = (msg, tone = "") => { note = { msg, tone }; };
 const linked = (a = acct()) => !!a.session && a.owner === a.session.user.id;
 
@@ -75,7 +79,7 @@ export function accountHTML() {
     body = `
       <p class="small muted" style="margin:0">Type the 6-digit code sent to ${esc(pendingEmail)}. It works once, for an hour.</p>
       <form class="stack" data-account-form="code">
-        <div><label for="account-code">Code</label><input id="account-code" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
+        <div><label for="account-code">Code</label><input id="account-code" data-rev="${codeRev}" type="text" name="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required></div>
         <button class="btn primary block" type="submit"${off}>Sign in</button>
       </form>
       <div class="row wrap-row">
@@ -89,7 +93,7 @@ export function accountHTML() {
       ${PRIVACY}
       <form class="stack" data-account-form="email">
         <div><label for="account-email">Email</label><input id="account-email" type="email" name="email" autocomplete="email" autocapitalize="none" spellcheck="false" required></div>
-        <label class="check"><input type="checkbox" name="ok" required> I've read what Nihongo Ears keeps about me</label>
+        <label class="check"><input id="account-ok" type="checkbox" name="ok" required> I've read what Nihongo Ears keeps about me</label>
         <button class="btn primary block" type="submit"${off}>Email me a code</button>
       </form>`;
   } else {
@@ -189,7 +193,8 @@ export function handleAccountSubmit(form) {
     const code = form.elements.code.value.replace(/\s/g, "");
     run(async () => {
       if (!looksLikeCode(code)) { say("The code is 6 digits.", "bad"); return; }
-      await signedIn(await verifyCode(CFG, pendingEmail, code));
+      try { await signedIn(await verifyCode(CFG, pendingEmail, code)); }
+      catch (e) { codeRev++; throw e; }
     });
     return true;
   }
@@ -198,7 +203,7 @@ export function handleAccountSubmit(form) {
 
 // A button on the page: true when it was the Account panel's.
 export function handleAccountAct(act) {
-  if (act === "resend") { run(async () => { await sendCode(CFG, pendingEmail); say("New code sent.", "good"); }); return true; }
+  if (act === "resend") { run(async () => { await sendCode(CFG, pendingEmail); codeRev++; say("New code sent.", "good"); }); return true; }
   if (act === "other") { pendingEmail = ""; say(""); hooks.render(); return true; }
   if (act === "sync") { run(() => accountSync({ interactive: true })); return true; }
   if (act === "erase") { run(eraseForThisAccount); return true; }

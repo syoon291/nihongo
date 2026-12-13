@@ -31,7 +31,7 @@ To try it on a phone, serve on your machine and open the machine's LAN address f
 
 ## Testing
 
-The fast check (`stacks` in `.claude/test-manifest.json`) confirms that the app's modules and `sw.js` parse, that `content.json` is well formed (every batch has `id`, `title` and `can`; every item has `id`, `romaji`, `english`, `ja`; ids unique; `list` is `speak` or `listen`), that every file the service worker precaches exists, that every module the app imports is precached, that the Pages workflow's site copy step includes each of them, and the account rules ([accounts.md](accounts.md#turned-on-by-config)). The `unit` stack runs `tests/` with Node's built-in test runner, no packages: the sync against a mocked backend, the daily session rules, backup validation, the service worker and the colour contrast. Run both after any change; CI (`.github/workflows/pages.yml`, Node 20, which has no `navigator` global: a test that needs one stubs it) runs them on every pull request, so the manifest marks both stacks `"ci": "pr"`.
+The fast check (`stacks` in `.claude/test-manifest.json`) confirms that the app's modules and `sw.js` parse, that `content.json` is well formed (every batch has `id`, `title`, `can` and `icon`; every item has `id`, `romaji`, `english`, `ja`; ids unique; `list` is `speak` or `listen`), that every file the service worker precaches exists, that every module the app imports is precached, that the Pages workflow's site copy step includes each of them, and the account rules ([accounts.md](accounts.md#turned-on-by-config)). The `unit` stack runs `tests/` with Node's built-in test runner, no packages: the sync against a mocked backend, the daily session rules and the content rules (kana-only `ja`, `words` notes as word = meaning), backup validation, the service worker and the colour contrast. Run both after any change; CI (`.github/workflows/pages.yml`, Node 20, which has no `navigator` global: a test that needs one stubs it) runs them on every pull request, so the manifest marks both stacks `"ci": "pr"`.
 
 There are no UI tests. A change to what a section shows needs a look in a browser.
 
@@ -40,7 +40,8 @@ There are no UI tests. A change to what a section shows needs a look in a browse
 - **The service worker never runs locally.** It registers only over https, so offline behavior and caching can be checked only on the live site.
 - **Never rename or reuse an item id in `content.json`.** Progress is keyed by id; a renamed id orphans every learner's history for that card.
 - **New files the app needs offline go in the `SHELL` list in `sw.js`** and the site copy step in the Pages workflow. The fast check flags entries that point at missing files and modules imported but not precached; other files left out (an image, say) are not caught.
-- **Never sign in to the real backend from a test.** A browser check of the Account panel mocks the project's origin (the manifest's `notes` list the calls).
+- **Never sign in to the real backend from a test.** A browser check of the Account panel mocks the project's origin (the manifest's `notes` list the calls). The panel is on the Settings screen (header button).
+- **Content licence.** The common-word batches were chosen with NINJAL's CEJC frequency list (CC BY-NC-ND). Never add its ranks, counts or a copy to this public repo; see [frontend.md](frontend.md#content).
 - A headless browser usually has no Japanese voice: the app stays silent and the Settings panel shows the install hint. That is expected, not a bug.
 
 [Back to Architecture](architecture.md)
