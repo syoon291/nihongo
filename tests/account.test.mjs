@@ -10,7 +10,7 @@ const SESSION = { accessToken: "tok", refreshToken: "ref", expiresAt: Date.now()
 const DEV = "devA";
 const T = (s) => Date.parse(`2026-12-0${s}T00:00:00Z`);
 
-const blank = () => ({ cards: {}, activity: {}, used: [], catches: [], settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "Kyoko" }, settingsAt: 0, others: {}, deleted: {} });
+const blank = () => ({ cards: {}, activity: {}, used: [], catches: [], tests: [], settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "Kyoko" }, settingsAt: 0, others: {}, deleted: {} });
 const card = (at, extra = {}) => ({ reps: 1, ease: 2.5, interval: 1, due: "2026-12-03", lapses: 0, learnedAt: "2026-12-01", at, ...extra });
 
 // A fake backend: keeps rows, answers the pull, applies push the way the
@@ -90,17 +90,21 @@ test("delete account calls the public delete function", async () => {
 
 test("progress round-trips through rows, and the voice never leaves the device", () => {
   const s = { ...blank(), cards: { a: card(T(1)), "c-5": card(T(2)) }, catches: [{ id: 5, romaji: "shoganai", english: "", note: "", day: "2026-12-01", inReview: true, at: T(2) }],
-    used: [{ id: "p1", day: "2026-12-01", note: "", key: "k1", at: T(1) }], activity: { "2026-12-01": { reviews: 3, learned: 2, at: T(1) } },
+    used: [{ id: "p1", day: "2026-12-01", note: "", key: "k1", at: T(1) }],
+    tests: [{ id: 42, version: 1, day: "2026-12-02", at: T(2), earComfort: "keywords", goalNote: "", level: { tier: 2, label: "Tier 2" }, scores: { overall: { pct: 50 } }, answers: [{ q: "pt-01", result: "right" }] }],
+    activity: { "2026-12-01": { reviews: 3, learned: 2, at: T(1) } },
     others: { devB: { "2026-12-01": { reviews: 4, at: T(1) } } }, settings: { ...blank().settings, direction: "mix" }, settingsAt: T(3) };
   const rows = stateToRows(s, DEV);
   const settings = rows.get(rowId("settings", "settings"));
   assert.deepEqual(settings.data, { newPerDay: 20, direction: "mix", rate: 0.9 });
   assert.ok(rows.has(rowId("activity", "devA/2026-12-01")));
   assert.ok(rows.has(rowId("activity", "devB/2026-12-01")));
+  assert.ok(rows.has(rowId("tests", "42")));
   const back = rowsToState(rows, DEV, { ...blank(), settings: { ...blank().settings, voice: "Otoya" } });
   assert.deepEqual(back.cards, s.cards);
   assert.deepEqual(back.catches, s.catches);
   assert.deepEqual(back.used, s.used);
+  assert.deepEqual(back.tests, s.tests);
   assert.deepEqual(back.activity, s.activity);
   assert.deepEqual(back.others, s.others);
   assert.equal(back.settings.direction, "mix");

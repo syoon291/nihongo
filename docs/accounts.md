@@ -33,6 +33,7 @@ The session (`{ accessToken, refreshToken, expiresAt, user: { id, email } }`) li
 |-------|-----|-------------|
 | `cards` | card id (`{ reps, best, ease, interval, due, lapses, learnedAt, at }`) | `card.at` |
 | `catches` | catch id | `catch.at` |
+| `tests` | test id (`{ id, version, day, at, earComfort, goalNote, level, scores, answers }`) | `test.at` |
 | `used` | `entry.key` | `entry.at` |
 | `activity` | `<device id>/<day>` | `day.at` |
 | `settings` | `settings` | `settingsAt` (new per day, direction, speed; never the voice or the practice anchor, which are per device: `SYNCED_SETTINGS` in `account.js`) |

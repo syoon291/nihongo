@@ -3,9 +3,11 @@ owns:
   - app.js
   - daily.js
   - backup.js
+  - placement.js
   - content.json
   - tests/daily.test.mjs
   - tests/app.test.mjs
+  - tests/placement.test.mjs
 status: current
 ---
 
@@ -33,6 +35,7 @@ Screens reached from the tabs:
 | Review (`review`, from Practice) | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
 | Shadowing (`speak`, from Practice) | Pick "my learned phrases" (up to 15, shuffled) or any speak batch. Each phrase plays, then a "your turn" bar runs for about 1.6x the phrase's spoken length, then the learner rates it Again / Close / Nailed it |
 | Listening practice (`practice`, from Practice) | The word plays, the learner picks its meaning from four choices (distractors from the same batch first, then any listen word). Right turns green, a wrong pick red, the romaji appears, and a wrong pick replays the word; a missed word comes back once at the end. Never touches review cards; each pick counts as activity (`practiced`). Without a Japanese voice the romaji shows up front instead |
+| Level test (`test`, from Today or Practice) | 23-item diagnostic check across all 5 curriculum tiers (`b1`–`b23`) plus 2 real-conversation stretch prompts (15 ear checks with optional romaji hint/skip, 6 active speaking checks, 1 fast-speech listening stretch, 1 casual sentence builder, and a normal-speed ear check-in). Saves results to `state.tests` (synced to the account and included in backups) with a tier breakdown and one-tap Copy Results button without modifying review cards |
 
 The header's streak pill updates on every render.
 
@@ -70,6 +73,7 @@ One object, saved as JSON in `localStorage` under the key `nihongo.v1` after eve
 | `others` | device → day → counters | Other devices' daily counters, from the account ([accounts.md](accounts.md)) |
 | `used` | `[{ id, day, note, key, at }]` | Real-life use log |
 | `catches` | `[{ id, romaji, english, note, day, inReview, at }]` | Caught words; `id` is a timestamp |
+| `tests` | `[{ id, version, day, at, earComfort, goalNote, level, scores, answers }]` | Completed level-test results; `id` is a timestamp |
 | `settings` | `{ newPerDay, direction, rate, voice, anchor? }` | Defaults: 20 per day, `listen`, rate 0.9, automatic voice, no anchor; `settingsAt` is when a synced one last changed (`voice` and `anchor` never sync) |
 | `deleted` | `"<store>\0<key>"` → ms | Deletes, so they reach the account |
 

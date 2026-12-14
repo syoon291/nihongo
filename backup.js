@@ -8,6 +8,7 @@ export const blank = () => ({
   activity: {},     // day -> { reviews, learned, spoken, used, practiced }
   used: [],         // { id, day, note }
   catches: [],      // { id, romaji, english, note, day, inReview }
+  tests: [],        // { id, version, day, at, earComfort, goalNote, level, scores, answers }
   settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "" },
   settingsAt: 0,    // when a synced setting last changed (ms)
   others: {},       // device -> day -> activity: other devices' counts, from the account
@@ -20,11 +21,12 @@ export function normalize(s) {
   const src = isPlainObject(s) ? s : {};
   const out = { ...b, ...src, settings: { ...b.settings, ...(isPlainObject(src.settings) ? src.settings : {}) } };
   for (const k of ["cards", "activity", "others", "deleted"]) if (!isPlainObject(out[k])) out[k] = {};
-  for (const k of ["used", "catches"]) if (!Array.isArray(out[k])) out[k] = [];
+  for (const k of ["used", "catches", "tests"]) if (!Array.isArray(out[k])) out[k] = [];
   // A use logged before accounts gets a key, so it can sync. The key comes from
   // the entry itself, so loading or importing it again gives the same key.
   out.used = out.used.filter((u) => isPlainObject(u)).map((u, i) => (u.key ? u : { ...u, key: `l-${u.day}-${u.id}-${i}` }));
   out.catches = out.catches.filter((c) => isPlainObject(c));
+  out.tests = out.tests.filter((t) => isPlainObject(t));
   return out;
 }
 
@@ -36,7 +38,7 @@ export function validateBackup(data) {
   for (const k of ["activity", "settings", "others", "deleted"]) {
     if (s[k] !== undefined && !isPlainObject(s[k])) throw new Error("not a backup");
   }
-  for (const k of ["used", "catches"]) {
+  for (const k of ["used", "catches", "tests"]) {
     if (s[k] !== undefined && !Array.isArray(s[k])) throw new Error("not a backup");
   }
   return s;

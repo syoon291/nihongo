@@ -57,7 +57,7 @@ test("validateBackup rejects null, array, or primitive store objects", () => {
       );
     }
   }
-  for (const list of ["used", "catches"]) {
+  for (const list of ["used", "catches", "tests"]) {
     for (const bad of [null, {}, "bad", 123]) {
       assert.throws(
         () => validateBackup({ app: "nihongo-ears", state: { cards: {}, [list]: bad } }),
@@ -131,7 +131,7 @@ function loadSW({ fetchImpl, cacheStore = new Map(), timers } = {}) {
 
   const caches = {
     async open() { return cacheObj; },
-    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v6", "nihongo-v7"]; },
+    async keys() { return ["nihongo-v1", "nihongo-v2", "nihongo-v7", "nihongo-v8"]; },
     async delete(k) { deletedCaches.push(k); return true; },
     async match(req) {
       const url = typeof req === "string" ? new URL(req, "https://example.test/").href : req.url;
@@ -182,7 +182,7 @@ test("sw.js install reloads SHELL entries and activate cleans old caches", async
   sw.listeners.get("activate")({ waitUntil(p) { activatePromise = p; } });
   await activatePromise;
   assert.ok(sw.claimCalled);
-  assert.deepEqual(sw.deletedCaches, ["nihongo-v1", "nihongo-v2", "nihongo-v6"]);
+  assert.deepEqual(sw.deletedCaches, ["nihongo-v1", "nihongo-v2", "nihongo-v7"]);
 });
 
 test("sw.js fetch uses no-cache, caches only 200 via waitUntil, and falls back correctly", async () => {

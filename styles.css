@@ -265,7 +265,25 @@ label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; acce
 .mode b { font-size: 18px; margin-top: 14px; }
 .mode span { font-size: 14px; font-weight: 600; }
 .mode:disabled { filter: grayscale(.75); cursor: default; }
-.m-review { background: #b52d22; } .m-shadow { background: #1f6b8f; } .m-listen { background: #6a4aa8; } .m-words { background: #24704a; }
+.m-review { background: #b52d22; } .m-shadow { background: #1f6b8f; } .m-listen { background: #6a4aa8; } .m-words { background: #24704a; } .m-test { background: #8a4b08; }
+.mode.wide { grid-column: 1 / -1; min-height: 82px; display: grid; grid-template-columns: 32px 1fr; column-gap: 14px; align-content: center; align-items: center; }
+.mode.wide svg { grid-row: 1 / 3; margin-bottom: 0; }
+.mode.wide b { grid-column: 2; margin-top: 0; }
+.mode.wide span { grid-column: 2; }
+
+/* ---------- level test ---------- */
+.level-card .t { flex: 1; min-width: 0; }
+.level-card .t > * { display: block; }
+.pt-list { margin: 0; padding-left: 20px; }
+.pt-list li + li { margin-top: 6px; }
+.pt-kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; text-align: center; background: var(--surface-2); border-radius: 16px; padding: 12px 8px; }
+.pt-kpis b { display: block; font-size: 22px; line-height: 1.15; }
+.pt-tiers > * + * { margin-top: 10px; }
+.pt-comfort { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pt-comfort .btn { min-height: 52px; padding: 8px 10px; font-size: 14px; border-radius: 16px; text-align: center; }
+.pt-sample { background: var(--surface-2); border-radius: 16px; padding: 14px; }
+.pt-sample b { display: block; font-size: 17px; margin-top: 2px; }
+.flash .romaji.pt-long { font-size: 22px; line-height: 1.35; }
 .lessons { list-style: none; margin: 0; padding: 4px 16px; background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); }
 .lessons li { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); }
 .lessons li:first-child { border-top: 0; }

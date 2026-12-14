@@ -4,6 +4,7 @@
 import { setAccountHooks, accountsOn, accountProblem, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
 import { blank, normalize, validateBackup } from "./backup.js";
 import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
+import { PLACEMENT_QUESTIONS, EAR_COMFORT, buildPlacementChoices, scorePlacement, formatPlacementReport } from "./placement.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
@@ -199,7 +200,7 @@ function updateChrome() {
 let tab = "home";
 let session = null; // per-tab transient state
 // Screens opened from another tab keep that tab lit.
-const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", words: "learn" };
+const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", words: "learn", test: "learn" };
 function go(next, opts = {}) {
   stopAudio();
   clearTimeout(speakTimer);
@@ -215,9 +216,9 @@ function go(next, opts = {}) {
 let renderedTab = null;
 function render() {
   updateChrome();
-  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, words: viewWords, settings: viewSettings };
+  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, words: viewWords, test: viewTest, settings: viewSettings };
   // A running session takes the whole screen: no header, no tabs. Only screens with their own way out.
-  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice"].includes(tab) && !!session?.queue));
+  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice"].includes(tab) && !!session?.queue) || (tab === "test" && session?.stage === "run"));
   // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
   const panel = (d) => d.id || d.className;
   const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
@@ -264,10 +265,28 @@ function viewHome() {
     </div>
   </section>
   <div class="stack">
+    ${levelTestCardHTML()}
     ${missionHTML()}
     ${weekHTML(st, days)}
     ${nextMilestoneHTML()}
   </div>`;
+}
+function levelTestCardHTML() {
+  const latest = state.tests.at(-1);
+  if (!latest) {
+    return `<section class="card level-card">
+      <div class="row">
+        <span class="t"><b>Check your level</b><span class="muted small">4-min test across all 23 lessons so we can tailor the app to you.</span></span>
+        <button class="btn sm primary" data-go="test">Take test</button>
+      </div>
+    </section>`;
+  }
+  return `<section class="card level-card">
+    <div class="row">
+      <span class="t"><span class="muted small">Level check · ${esc(latest.day)}</span><b>${esc(latest.level?.label || "Saved")}</b><span class="muted small">${latest.scores?.overall?.pct ?? 0}% overall · ${latest.scores?.ear?.pct ?? 0}% by ear</span></span>
+      <button class="btn sm" data-go="test">Results</button>
+    </div>
+  </section>`;
 }
 const dayPart = () => { const h = new Date().getHours(); return h >= 5 && h < 11 ? "morning" : h >= 11 && h < 18 ? "day" : "night"; };
 // The view from the window: the sky follows the time of day.
@@ -434,6 +453,7 @@ function viewLearn() {
   if (session?.batch) return viewLearnCard();
   const left = Math.max(0, state.settings.newPerDay - learnedToday());
   const learnedListen = learnedListenIds().length, due = dueIds().length;
+  const latestTest = state.tests.at(-1);
   return `
   <h2>Practice</h2>
   <p class="sub">Extra practice, whenever you want it.</p>
@@ -442,6 +462,7 @@ function viewLearn() {
     ${modeHTML("shadow", "Shadowing", "Repeat out loud", `data-go="speak"`)}
     ${modeHTML("listen", "Listening", learnedListen >= 2 ? `${learnedListen} words` : "Learn 2 words first", `data-practice="learned" ${learnedListen >= 2 ? "" : "disabled"}`)}
     ${modeHTML("words", "Word list", `${items.size} phrases`, `data-go="words"`)}
+    ${modeHTML("test", "Level test", latestTest ? `${latestTest.level?.label || "Done"} · ${latestTest.scores?.overall?.pct ?? 0}%` : "Rank across all 23 lessons", `data-go="test"`, " wide")}
   </div>
   <h3>Lessons</h3>
   <p class="sub small">${left ? `${left} new card${left === 1 ? "" : "s"} left in today's limit.` : "Today's new cards are done. Extra is fine, but reviews matter more."}</p>
@@ -460,8 +481,9 @@ const MODE_ICONS = {
   shadow: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/>',
   listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>',
   words: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM9 8h6M9 12h6"/>',
+  test: '<path d="M9 11l3 3 8-8M20 12v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9"/>',
 };
-const modeHTML = (kind, title, sub, attrs) => `<button class="mode m-${kind}" ${attrs}><svg viewBox="0 0 24 24" aria-hidden="true">${MODE_ICONS[kind]}</svg><b>${title}</b><span>${sub}</span></button>`;
+const modeHTML = (kind, title, sub, attrs, extra = "") => `<button class="mode m-${kind}${extra}" ${attrs}><svg viewBox="0 0 24 24" aria-hidden="true">${MODE_ICONS[kind]}</svg><b>${title}</b><span>${sub}</span></button>`;
 function startLearn(batchId) {
   const b = batches.find((x) => x.id === batchId);
   const fresh = b.items.filter((it) => !state.cards[it.id]).map((it) => it.id);
@@ -671,6 +693,274 @@ function filterWords(q) {
   document.getElementById("word-count").textContent = `${n} phrase${n === 1 ? "" : "s"}`;
 }
 
+// ------------------------------------------------------------------ LEVEL TEST (placement check across b1-b23 + stretch)
+function testAudioTarget(q) {
+  if (q.kind === "stretch-ear") return { id: q.itemId, audio: q.audio, ja: q.ja, romaji: q.romaji, english: q.english };
+  return itemOf(q.itemId);
+}
+function startLevelTest() {
+  const s = { stage: "run", i: 0, answers: [], choices: [], picked: null, usedHint: false, revealed: false, noAudio: false, buildSaved: false, earComfort: "", goalNote: "", shownAt: Date.now() };
+  go("test", { session: s });
+  openTestStep(s);
+}
+async function openTestStep(s) {
+  const q = PLACEMENT_QUESTIONS[s.i];
+  s.picked = null; s.usedHint = false; s.revealed = false; s.noAudio = false; s.buildSaved = false; s.enter = true; s.shownAt = Date.now();
+  s.choices = q && (q.kind === "ear" || q.kind === "stretch-ear") ? buildPlacementChoices(q, allItems()) : [];
+  render();
+  window.scrollTo(0, 0);
+  if (!q) return announce("Final check-in.");
+  if (q.kind === "ear" || q.kind === "stretch-ear") {
+    const ok = await speak(testAudioTarget(q));
+    if (!ok && !jaVoice && session === s && s.i === PLACEMENT_QUESTIONS.indexOf(q) && !s.noAudio) { s.noAudio = true; render(); }
+  } else if (q.kind === "speak") {
+    const it = itemOf(q.itemId);
+    if (it) announce(`Say it in Japanese: ${it.english}`);
+  }
+}
+function viewTest() {
+  if (session?.stage === "run") return viewTestRun(session);
+  const selected = (session?.selectedId && state.tests.find((t) => String(t.id) === String(session.selectedId))) || state.tests.at(-1) || null;
+  return `
+  <button class="btn sm ghost" data-go="learn">← Practice</button>
+  <h2>Level test</h2>
+  ${selected ? viewTestResults(selected) : viewTestIntro()}`;
+}
+function viewTestIntro() {
+  return `
+  <p class="sub">See where you rank across all ${batches.length} lessons so we can tailor the app to you.</p>
+  <section class="card stack">
+    <b>How it works (~4 minutes)</b>
+    <ul class="pt-list">
+      <li><b>15 ear checks</b> — hear real Japanese across Tiers 1–5 and tap the meaning (romaji hint or skip anytime).</li>
+      <li><b>6 speaking checks</b> — say a phrase out loud, check the answer, and rate how smooth it felt.</li>
+      <li><b>2 conversation stretches</b> — one natural-speed clip and one casual sentence beyond the current lessons.</li>
+    </ul>
+    <p class="small muted" style="margin:0">No guessing needed — tapping "Not sure" gives the clearest picture. Your answers save automatically on this device${accountsOn() ? " and sync to your account" : ""} without changing your review cards.</p>
+    <button class="btn primary block big" data-test-start>Start level test</button>
+  </section>`;
+}
+function viewTestResults(res) {
+  const comfort = EAR_COMFORT.find((c) => c.id === res.earComfort)?.label || "Not set";
+  const build = res.answers?.find((a) => a.kind === "stretch-build");
+  const past = [...state.tests].reverse();
+  return `
+  <p class="sub">Saved ${esc(res.day)} · ready to tailor your lessons.</p>
+  <div class="stack">
+    <section class="card stack">
+      <div class="row">
+        <span class="tag good">${esc(res.level?.label || "Ranked")}</span>
+        <span class="spacer"></span>
+        <span class="muted small">Start: ${esc(res.level?.startBatch || "b1")}</span>
+      </div>
+      <div class="pt-kpis">
+        <div><b>${res.scores?.overall?.pct ?? 0}%</b><span class="muted small">Overall (${res.scores?.overall?.right ?? 0}/${res.scores?.overall?.total ?? 0})</span></div>
+        <div><b>${res.scores?.ear?.pct ?? 0}%</b><span class="muted small">By ear (${res.scores?.ear?.hintsUsed ?? 0} hints)</span></div>
+        <div><b>${res.scores?.speak?.nailed ?? 0}/${res.scores?.speak?.total ?? 0}</b><span class="muted small">Smooth speak</span></div>
+      </div>
+      <p class="small" style="margin:0">${esc(res.level?.summary || "")}</p>
+      <div class="stack pt-tiers">
+        ${(res.scores?.byTier || []).map((t) => `
+          <div>
+            <div class="row small"><b>T${t.tier} · ${esc(t.name)}</b><span class="spacer"></span><span class="muted">${t.right}/${t.total} (${t.pct}%)</span></div>
+            <div class="progress" aria-hidden="true" style="margin-top:5px"><i style="width:${t.pct}%"></i></div>
+          </div>`).join("")}
+      </div>
+      <p class="small muted" style="margin:0">Normal-speed ear comfort: <b>${esc(comfort)}</b>${res.goalNote ? ` · Focus: "${esc(res.goalNote)}"` : ""}</p>
+      <div class="stack">
+        <button class="btn primary block" data-test-copy="${esc(res.id)}">Copy results to share</button>
+        <div class="row">
+          <button class="btn block" data-test-start>Retake test</button>
+          <button class="btn block ghost" data-export>Export backup</button>
+        </div>
+      </div>
+    </section>
+
+    <details class="card">
+      <summary>Answer breakdown (${res.answers?.length || 0} items)</summary>
+      <ul class="list" style="margin-top:12px">
+        ${(res.answers || []).map((a) => {
+          const it = itemOf(a.itemId);
+          const qDef = PLACEMENT_QUESTIONS.find((x) => x.q === a.q);
+          const label = a.kind === "stretch-build" ? (qDef?.prompt || "Stretch sentence") : (it?.romaji || qDef?.romaji || a.itemId);
+          const sub = a.kind === "stretch-build"
+            ? (a.response ? `Your try: ${a.response}` : "Skipped")
+            : `${it?.english || qDef?.english || ""}${a.usedHint ? " · used romaji hint" : ""}`;
+          const good = a.result === "right" || a.result === "nailed";
+          const tag = a.kind === "stretch-build" ? (a.response ? "saved" : "skip") : a.result;
+          return `<li><span class="t"><b>${esc(label)}</b><span>${esc(sub)}</span></span><span class="tag${good ? " good" : ""}">${esc(tag)}</span></li>`;
+        }).join("")}
+      </ul>
+      ${build?.response ? `<p class="small muted" style="margin:10px 0 0">Example for stretch sentence: <b>${esc(PLACEMENT_QUESTIONS.find((x) => x.q === build.q)?.sample || "")}</b></p>` : ""}
+    </details>
+
+    ${past.length > 1 ? `<section class="card stack"><b>Past attempts (${past.length})</b><ul class="list">${past.map((t) => `
+      <li><button class="batch-btn" data-test-view="${esc(t.id)}"><span class="t"><b>${esc(t.day)} · ${esc(t.level?.label || "Ranked")}</b><span>${t.scores?.overall?.pct ?? 0}% overall · ${t.scores?.ear?.pct ?? 0}% by ear</span></span><span class="tag${String(t.id) === String(res.id) ? " good" : ""}">${String(t.id) === String(res.id) ? "viewing" : "open"}</span></button></li>`).join("")}</ul></section>` : ""}
+  </div>`;
+}
+function viewTestRun(s) {
+  const totalSteps = PLACEMENT_QUESTIONS.length + 1; // +1 for the final ear check-in
+  const q = PLACEMENT_QUESTIONS[s.i];
+  const enter = s.enter ? " enter" : "";
+  s.enter = false;
+  const partLabel = !q ? "Final check-in" : q.part === "ear" ? `Ear check · Tier ${q.tier}` : q.part === "speak" ? `Speaking · Tier ${q.tier}` : "Conversation stretch";
+  const top = `<div class="row session-top"><button class="btn sm ghost" data-test-exit aria-label="Exit level test">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Level test progress" aria-valuemin="0" aria-valuemax="${totalSteps}" aria-valuenow="${s.i}"><i style="width:${(s.i / totalSteps) * 100}%"></i></div><span class="muted small">${Math.min(s.i + 1, totalSteps)}/${totalSteps}</span></div>`;
+
+  if (!q) {
+    return `${top}
+    <div class="card stack${enter}">
+      <span class="tag good" style="align-self:flex-start">${partLabel}</span>
+      <b style="font-size:20px">How does normal-speed Japanese feel to your ears right now?</b>
+      <div class="pt-comfort" role="group" aria-label="Normal-speed ear comfort">
+        ${EAR_COMFORT.map((c) => `<button class="btn" data-test-comfort="${c.id}" aria-pressed="${s.earComfort === c.id}">${esc(c.label)}</button>`).join("")}
+      </div>
+      <div>
+        <label for="pt-goal-note">Anything specific you want the app to focus on? (optional)</label>
+        <textarea id="pt-goal-note" data-test-goal placeholder="e.g. ordering food, fast casual talk with friends, pitch, travel">${esc(s.goalNote)}</textarea>
+      </div>
+    </div>
+    <div class="actions"><button class="btn primary block big" data-test-finish>Finish & save results</button></div>`;
+  }
+
+  if (q.kind === "ear" || q.kind === "stretch-ear") {
+    const it = testAudioTarget(q);
+    const answered = s.picked !== null;
+    const rightChoice = s.choices.find((c) => c.ok);
+    const isRight = answered && rightChoice && s.picked === rightChoice.id;
+    const isSkip = s.picked === "__skip__";
+    return `${top}
+    <div class="card flash${enter}">
+      <span class="tag new-tag">${esc(partLabel)}</span>
+      <button class="play" data-play-test aria-label="Play audio">${PLAY}</button>
+      ${answered || s.usedHint || s.noAudio ? `<div class="romaji${q.kind === "stretch-ear" ? " pt-long" : ""}">${esc(it.romaji)}</div>` : `<button class="btn sm ghost" style="margin:0 auto" data-test-hint>Show romaji hint</button>`}
+      ${answered && it.words ? wordsHTML(it) : ""}
+      <div class="hint${answered ? (isRight ? " yes" : " no") : ""}">${answered ? (isRight ? "Got it!" : isSkip ? "Skipped — good to know." : "Not quite — listen once more.") : s.noAudio ? "Audio unavailable — read the romaji. What does it mean?" : "Listen and pick the meaning."}</div>
+    </div>
+    <div class="choices" role="group" aria-label="Meanings">
+      ${s.choices.map((c) => {
+        const cls = !answered ? "" : c.ok ? "right" : c.id === s.picked ? "wrong" : "";
+        return `<button class="btn block ${cls}" data-test-pick="${esc(c.id)}" ${answered ? "disabled" : ""}>${esc(c.text)}</button>`;
+      }).join("")}
+      ${!answered ? `<button class="btn block ghost" data-test-skip>Not sure (skip)</button>` : ""}
+    </div>
+    ${answered ? `<div class="actions"><button class="btn primary block big" data-test-next>Next</button></div>` : ""}`;
+  }
+
+  if (q.kind === "speak") {
+    const it = itemOf(q.itemId);
+    return `${top}
+    <div class="card flash${enter}">
+      <span class="tag new-tag">${esc(partLabel)}</span>
+      ${s.revealed
+        ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}<button class="play sm" style="margin:6px auto 0" data-play-test aria-label="Play audio">${PLAY}</button>`
+        : `<div class="say-front">${esc(it.english)}</div><div class="hint">Say it in Japanese out loud, then check.</div>`}
+    </div>
+    <div class="actions">
+      ${s.revealed
+        ? `<div class="grades" style="grid-template-columns:repeat(3,1fr)">
+             <button class="btn again" data-test-rate="miss">Couldn't</button>
+             <button class="btn" data-test-rate="close">Close</button>
+             <button class="btn primary" data-test-rate="nailed">Smooth</button>
+           </div>`
+        : `<button class="btn primary block big" data-test-reveal>Check</button>`}
+    </div>`;
+  }
+
+  // stretch-build (free-form casual sentence)
+  const savedAns = s.answers.find((a) => a.q === q.q);
+  return `${top}
+  <div class="card stack${enter}">
+    <span class="tag" style="align-self:flex-start">${esc(partLabel)}</span>
+    <b style="font-size:20px">How would you casually say to a friend:</b>
+    <div class="say-front" style="margin:4px 0">"${esc(q.prompt)}"</div>
+    ${s.buildSaved
+      ? `<div class="pt-sample"><div class="small muted">Your try</div><b>${esc(savedAns?.response || "(skipped)")}</b><div class="small muted" style="margin-top:10px">One natural way</div><b>${esc(q.sample)}</b></div>`
+      : `<div><label for="pt-build-input">Type your romaji guess (rough is fine)</label><textarea id="pt-build-input" autocomplete="off" autocapitalize="none" placeholder="e.g. Ashita ..."></textarea></div>`}
+  </div>
+  <div class="actions stack">
+    ${s.buildSaved
+      ? `<button class="btn primary block big" data-test-next>Continue</button>`
+      : `<button class="btn primary block big" data-test-build>Save & see example</button><button class="btn block ghost" data-test-build-skip>Skip — couldn't build it</button>`}
+  </div>`;
+}
+function testAct(d) {
+  const s = session;
+  if (tab !== "test" || s?.stage !== "run") return;
+  if ("testExit" in d) {
+    if (s.answers.length && !confirm("Leave the level test? Unfinished answers won't be saved.")) return;
+    return go("test");
+  }
+  const q = PLACEMENT_QUESTIONS[s.i];
+  if ("playTest" in d && q) { speak(testAudioTarget(q)); return; }
+  if ("testComfort" in d) { s.earComfort = d.testComfort; render(); return; }
+  if ("testFinish" in d) {
+    const goalEl = document.getElementById("pt-goal-note");
+    if (goalEl) s.goalNote = goalEl.value.trim();
+    const now = Date.now();
+    const res = scorePlacement({ answers: s.answers, earComfort: s.earComfort, goalNote: s.goalNote, day: today(), at: now, id: now });
+    state.tests.push(res);
+    bump("practiced");
+    save();
+    accountAutoSync();
+    go("test", { session: { stage: "home", selectedId: res.id } });
+    toast("Level test saved!");
+    return;
+  }
+  if (!q || Date.now() - s.shownAt < 300) return;
+
+  if ("testHint" in d && (q.kind === "ear" || q.kind === "stretch-ear") && s.picked === null) {
+    s.usedHint = true; render(); return;
+  }
+  if ((d.testPick || "testSkip" in d) && (q.kind === "ear" || q.kind === "stretch-ear") && s.picked === null) {
+    const isSkip = "testSkip" in d;
+    if (!isSkip && !s.choices.some((c) => c.id === d.testPick)) return;
+    const rightChoice = s.choices.find((c) => c.ok);
+    const result = isSkip ? "skip" : (rightChoice && d.testPick === rightChoice.id ? "right" : "wrong");
+    s.picked = isSkip ? "__skip__" : d.testPick;
+    s.answers.push({ q: q.q, kind: q.kind, tier: q.tier, batch: q.batch, itemId: q.itemId, result, picked: isSkip ? null : d.testPick, usedHint: !!s.usedHint });
+    render();
+    announce(result === "right" ? "Got it." : "Not quite.");
+    if (result !== "right") speak(testAudioTarget(q));
+    return;
+  }
+  if ("testReveal" in d && q.kind === "speak" && !s.revealed) {
+    s.revealed = true; s.shownAt = Date.now(); render();
+    const it = itemOf(q.itemId);
+    if (it) { announce(it.romaji); speak(it); }
+    return;
+  }
+  if (d.testRate && q.kind === "speak" && s.revealed) {
+    if (!["miss", "close", "nailed"].includes(d.testRate)) return;
+    s.answers.push({ q: q.q, kind: q.kind, tier: q.tier, batch: q.batch, itemId: q.itemId, result: d.testRate });
+    s.i++; openTestStep(s); return;
+  }
+  if (("testBuild" in d || "testBuildSkip" in d) && q.kind === "stretch-build" && !s.buildSaved) {
+    const el = document.getElementById("pt-build-input");
+    const response = "testBuildSkip" in d ? "" : String(el?.value || "").trim();
+    s.answers.push({ q: q.q, kind: q.kind, tier: q.tier, batch: q.batch, itemId: q.itemId, result: response ? "answered" : "skip", response });
+    s.buildSaved = true; render(); return;
+  }
+  if ("testNext" in d && (s.picked !== null || s.buildSaved)) {
+    s.i++; openTestStep(s); return;
+  }
+}
+async function copyPlacementResult(id) {
+  const res = state.tests.find((t) => String(t.id) === String(id));
+  if (!res) return;
+  const text = formatPlacementReport(res);
+  try {
+    if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(text);
+    else throw new Error("no clipboard");
+    toast("Copied! Paste it into chat when we regroup.");
+  } catch {
+    const ta = Object.assign(document.createElement("textarea"), { value: text });
+    document.body.append(ta); ta.select();
+    try { document.execCommand("copy"); toast("Copied! Paste it into chat when we regroup."); }
+    catch { toast("Couldn't copy automatically — use Export backup."); }
+    ta.remove();
+  }
+}
+
 // ------------------------------------------------------------------ REAL LIFE (log + word catcher)
 function viewLife() {
   const learnedSpeak = [...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]);
@@ -745,6 +1035,10 @@ $view.addEventListener("click", (e) => {
   if (d.account) return handleAccountAct(d.account);
   if (d.go) return go(d.go);
   if (d.play) return speak(itemOf(d.play));
+  if ("playTest" in d || "testExit" in d || "testHint" in d || d.testPick || "testSkip" in d || "testNext" in d || "testReveal" in d || d.testRate || "testBuild" in d || "testBuildSkip" in d || d.testComfort || "testFinish" in d) return testAct(d);
+  if ("testStart" in d) return startLevelTest();
+  if (d.testCopy) return copyPlacementResult(d.testCopy);
+  if (d.testView) return go("test", { session: { stage: "home", selectedId: d.testView } });
   if (d.learn) return startLearn(d.learn);
 
   if ("daily" in d) return startDaily();
@@ -861,7 +1155,10 @@ $view.addEventListener("click", (e) => {
   }
 });
 
-$view.addEventListener("input", (e) => { if ("wordSearch" in e.target.dataset) filterWords(e.target.value); });
+$view.addEventListener("input", (e) => {
+  if ("wordSearch" in e.target.dataset) filterWords(e.target.value);
+  if ("testGoal" in e.target.dataset && session?.stage === "run") session.goalNote = e.target.value;
+});
 
 $view.addEventListener("change", (e) => {
   const el = e.target;

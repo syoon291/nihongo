@@ -134,7 +134,7 @@ export async function deleteAccount(cfg, session, fetchFn = fetch) {
 // of the last edit; progress from before accounts has none and counts as the
 // oldest edit.
 
-export const STORES = ["cards", "catches", "used", "activity", "settings"];
+export const STORES = ["cards", "catches", "used", "activity", "settings", "tests"];
 export const SYNCED_SETTINGS = ["newPerDay", "direction", "rate"];
 const SEP = "\u0000";
 export const rowId = (store, key) => `${store}${SEP}${key}`;
@@ -162,6 +162,7 @@ export function stateToRows(state, deviceId) {
   for (const [id, c] of Object.entries(state.cards || {})) put("cards", id, c, c.at);
   for (const c of state.catches || []) put("catches", String(c.id), c, c.at);
   for (const u of state.used || []) if (u.key) put("used", u.key, u, u.at);
+  for (const t of state.tests || []) if (Number.isFinite(t?.id)) put("tests", String(t.id), t, t.at);
   for (const [day, a] of Object.entries(state.activity || {})) put("activity", `${deviceId}/${day}`, a, a.at);
   for (const [dev, days] of Object.entries(state.others || {})) for (const [day, a] of Object.entries(days)) put("activity", `${dev}/${day}`, a, a.at);
   if (state.settingsAt) put("settings", "settings", pickSettings(state.settings), state.settingsAt);
@@ -188,6 +189,7 @@ function usable(r) {
   if (r.store === "cards") return isDay(d.due);
   if (r.store === "catches") return Number.isFinite(d.id) && String(d.id) === r.key && typeof d.romaji === "string";
   if (r.store === "used") return typeof d.id === "string" && isDay(d.day);
+  if (r.store === "tests") return Number.isFinite(d.id) && String(d.id) === r.key && isDay(d.day) && Array.isArray(d.answers);
   if (r.store === "activity") return r.key.lastIndexOf("/") > 0;
   return r.key === "settings";
 }
@@ -195,7 +197,7 @@ function usable(r) {
 // Rows -> progress. `base` is the device's current progress: what rows do not
 // carry (the voice, anything newer) is kept from it.
 export function rowsToState(rows, deviceId, base) {
-  const s = { ...base, cards: {}, catches: [], used: [], activity: {}, others: {}, deleted: {}, settings: { ...base.settings } };
+  const s = { ...base, cards: {}, catches: [], used: [], tests: [], activity: {}, others: {}, deleted: {}, settings: { ...base.settings } };
   for (const r of rows.values()) {
     if (!usable(r)) continue;
     if (r.deleted) { s.deleted[rowId(r.store, r.key)] = ms(r.edited_at); continue; }
@@ -203,6 +205,7 @@ export function rowsToState(rows, deviceId, base) {
     if (r.store === "cards") s.cards[r.key] = d;
     else if (r.store === "catches") s.catches.push(d);
     else if (r.store === "used") s.used.push(d);
+    else if (r.store === "tests") s.tests.push(d);
     else if (r.store === "activity") {
       const i = r.key.lastIndexOf("/");
       const dev = r.key.slice(0, i), day = r.key.slice(i + 1);
@@ -212,6 +215,7 @@ export function rowsToState(rows, deviceId, base) {
   }
   s.catches.sort((a, b) => Number(a.id) - Number(b.id));
   s.used.sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : (a.at || 0) - (b.at || 0)));
+  s.tests.sort((a, b) => Number(a.id) - Number(b.id));
   return s;
 }
 
