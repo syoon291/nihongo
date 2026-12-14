@@ -463,6 +463,37 @@
         { "id": "b21-29", "romaji": "Motteku ne", "english": "I'll take it with me", "ja": "もってくね", "words": "-teku = do and go" },
         { "id": "b21-30", "romaji": "Bokura mo iku", "english": "We're going too", "ja": "ぼくらも いく", "words": "-ra = plural for people" }
       ]
+    },
+    {
+      "id": "b22",
+      "icon": "🔥",
+      "title": "Casual slang & reactions",
+      "can": "React naturally like friends in Japan",
+      "list": "speak",
+      "items": [
+        { "id": "b22-01", "romaji": "Egu / Egui", "english": "Insane / next-level (casual)", "ja": "えぐ！えぐい！", "words": "egu = clipped reaction from egui (insane)" },
+        { "id": "b22-02", "romaji": "Sore na", "english": "Tell me about it / I know, right? (casual)", "ja": "それな！", "words": "sore = that · na = casual right?" },
+        { "id": "b22-03", "romaji": "Torima", "english": "For now (very casual slang)", "ja": "とりま", "words": "torima = short for toriaezu mā (for now)" },
+        { "id": "b22-04", "romaji": "Gachi? / Gachi de", "english": "Dead serious? / For real (casual)", "ja": "がち？がちで。", "words": "gachi = dead serious (stronger than maji)" },
+        { "id": "b22-05", "romaji": "Shindo / Shindoi", "english": "Exhausting / brutal / I'm dead (casual)", "ja": "しんど。しんどい。", "words": "shindoi = exhausting, brutal" },
+        { "id": "b22-06", "romaji": "Otsu / Otsukare", "english": "Good work / see ya (casual slang)", "ja": "おつ。おつかれ。", "words": "otsu = casual short form of otsukaresama (friends only)" },
+        { "id": "b22-07", "romaji": "Azasu / Azassu", "english": "Thanks / 'preciate it (casual bro-slang)", "ja": "あざす。あざっす！", "words": "azasu = slurred arigatō gozaimasu (close friends only)" }
+      ]
+    },
+    {
+      "id": "b23",
+      "icon": "🙇",
+      "title": "Everyday Japanese manners",
+      "can": "Handle meals, work greetings, and polite soft nos",
+      "list": "speak",
+      "items": [
+        { "id": "b23-01", "romaji": "Otsukaresama desu", "english": "Thank you for your hard work (polite / work)", "ja": "おつかれさまです", "words": "otsukaresama = thanks for your hard work" },
+        { "id": "b23-02", "romaji": "Toriaezu", "english": "For now / first of all (casual & polite)", "ja": "とりあえず", "words": "toriaezu = for now, first of all" },
+        { "id": "b23-03", "romaji": "Chotto…", "english": "That's a bit tough (polite soft no)", "ja": "ちょっと…", "words": "chotto = a little (trailed-off soft refusal)" },
+        { "id": "b23-04", "romaji": "Gochisōsama deshita", "english": "Thanks for the meal (after eating)", "ja": "ごちそうさまでした", "words": "gochisōsama = thank you for the meal" },
+        { "id": "b23-05", "romaji": "Shitsurei shimasu", "english": "Excuse me / pardon me (polite / work)", "ja": "しつれいします", "words": "shitsurei = excuse me (entering, passing, leaving)" },
+        { "id": "b23-06", "romaji": "Yokatta", "english": "Thank goodness / I'm glad", "ja": "よかった！", "words": "yokatta = thank goodness, glad to hear" }
+      ]
     }
   ]
 }

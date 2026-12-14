@@ -82,6 +82,14 @@ function itemOf(id) {
 
 // ------------------------------------------------------------------ audio
 let jaVoice = null;
+let currentAudio = null;
+function stopAudio() {
+  if (currentAudio) {
+    try { currentAudio.pause(); currentAudio.currentTime = 0; } catch {}
+    currentAudio = null;
+  }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
+}
 function pickVoice() {
   const voices = speechSynthesis.getVoices().filter((v) => v.lang && v.lang.toLowerCase().startsWith("ja"));
   jaVoice = voices.find((v) => v.name === state.settings.voice) || voices.find((v) => /premium|enhanced|kyoko|o-ren|google/i.test(v.name)) || voices[0] || null;
@@ -91,14 +99,35 @@ if ("speechSynthesis" in window) {
   pickVoice();
   speechSynthesis.onvoiceschanged = () => { pickVoice(); };
 }
-function speak(item, { rate } = {}) {
+function playRecorded(src, playbackRate) {
+  return new Promise((resolve) => {
+    const a = new Audio(src);
+    currentAudio = a;
+    a.playbackRate = playbackRate;
+    let settled = false;
+    const done = (ok) => {
+      if (!settled) {
+        settled = true;
+        clearTimeout(guard);
+        if (currentAudio === a) currentAudio = null;
+        resolve(ok);
+      }
+    };
+    const guard = setTimeout(() => done(true), 10000);
+    a.onended = () => done(true);
+    a.onerror = () => done(false);
+    const p = a.play();
+    if (p && typeof p.catch === "function") p.catch(() => done(false));
+  });
+}
+function speakSynth(item, playbackRate) {
   return new Promise((resolve) => {
     if (!("speechSynthesis" in window) || !item?.ja) { resolve(false); return; }
     speechSynthesis.cancel();
     const u = new SpeechSynthesisUtterance(item.ja);
     u.lang = "ja-JP";
     if (jaVoice) u.voice = jaVoice;
-    u.rate = rate ?? state.settings.rate;
+    u.rate = playbackRate;
     // iOS Safari sometimes never fires onend: give up waiting after a generous estimate.
     let settled = false;
     const done = (ok) => { if (!settled) { settled = true; clearTimeout(guard); resolve(ok); } };
@@ -107,6 +136,17 @@ function speak(item, { rate } = {}) {
     u.onerror = () => done(false);
     speechSynthesis.speak(u);
   });
+}
+async function speak(item, { rate } = {}) {
+  if (!item?.ja) return false;
+  stopAudio();
+  const playbackRate = rate ?? state.settings.rate;
+  const useRecorded = !state.settings.voice && (item.audio || (item.id && items.has(item.id)));
+  if (useRecorded) {
+    const src = item.audio || `audio/${item.id}.mp3`;
+    if (await playRecorded(src, playbackRate)) return true;
+  }
+  return speakSynth(item, playbackRate);
 }
 
 // ------------------------------------------------------------------ cards (the rules are in daily.js)
@@ -161,7 +201,7 @@ let session = null; // per-tab transient state
 // Screens opened from another tab keep that tab lit.
 const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", words: "learn" };
 function go(next, opts = {}) {
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  stopAudio();
   clearTimeout(speakTimer);
   clearTimeout(dailyTimer);
   tab = next; session = opts.session ?? null;
@@ -298,9 +338,7 @@ function settingsHTML() {
       </div>
       <div>
         <label for="voice">Japanese voice</label>
-        ${voices.length
-          ? `<select id="voice" data-set="voice"><option value="">Automatic</option>${voices.map((v) => `<option ${v.name === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>`
-          : `<p class="small muted" style="margin:0">No Japanese voice found in this browser. On iPhone: Settings → Accessibility → Spoken Content → Voices → Japanese.</p>`}
+        <select id="voice" data-set="voice"><option value="">Automatic (Natural recorded)</option>${voices.map((v) => `<option ${v.name === s.voice ? "selected" : ""}>${esc(v.name)}</option>`).join("")}</select>
         <button class="btn sm" style="margin-top:8px" data-test-voice>Test voice</button>
       </div>
       <div>
@@ -815,7 +853,7 @@ $view.addEventListener("click", (e) => {
   }
 
   if (d.setDir) { state.settings.direction = d.setDir; state.settingsAt = Date.now(); save(); render(); return; }
-  if ("testVoice" in d) { speak({ ja: "こんにちは。にほんご、がんばって！" }).then((ok) => { if (!ok) toast("No Japanese voice played. See the tip above."); }); return; }
+  if ("testVoice" in d) { speak({ id: "b23-01", audio: "audio/b23-01.mp3", ja: "おつかれさまです。" }).then((ok) => { if (!ok) toast("No Japanese voice played. See the tip above."); }); return; }
   if ("export" in d) return exportBackup();
   if ("reset" in d) {
     if (!confirm(`Erase all progress on this device? Export a backup first if you want to keep it.${resetNote()}`)) return;
