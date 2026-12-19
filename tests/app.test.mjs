@@ -182,7 +182,7 @@ test("sw.js install reloads SHELL entries and activate cleans old caches", async
   sw.listeners.get("activate")({ waitUntil(p) { activatePromise = p; } });
   await activatePromise;
   assert.ok(sw.claimCalled);
-  assert.deepEqual(sw.deletedCaches, ["nihongo-v1", "nihongo-v2", "nihongo-v7"]);
+  assert.deepEqual(sw.deletedCaches, ["nihongo-v1", "nihongo-v2", "nihongo-v7", "nihongo-v8"]);
 });
 
 test("sw.js fetch uses no-cache, caches only 200 via waitUntil, and falls back correctly", async () => {

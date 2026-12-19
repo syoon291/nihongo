@@ -208,10 +208,21 @@ function go(next, opts = {}) {
   tab = next; session = opts.session ?? null;
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[tab] || tab) ? "page" : "false");
   const first = renderedTab === null;
-  render();
-  window.scrollTo(0, 0);
-  // The clicked button is gone: keep keyboard and screen-reader users at the new screen. Not on the first load, where it would draw the focus ring.
-  if (!first) $view.focus({ preventScroll: true });
+  const switched = !first && renderedTab !== tab;
+  const reducedMotion = globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const finish = () => {
+    render();
+    window.scrollTo(0, 0);
+    // The clicked button is gone: keep keyboard and screen-reader users at the new screen. Not on the first load, where it would draw the focus ring.
+    if (!first) $view.focus({ preventScroll: true });
+  };
+  if (switched && typeof document.startViewTransition === "function" && !reducedMotion) {
+    const vt = document.startViewTransition(finish);
+    vt.ready.catch(() => {});
+    vt.finished.catch(() => {});
+  } else {
+    finish();
+  }
 }
 let renderedTab = null;
 function render() {
@@ -345,12 +356,12 @@ function settingsHTML() {
   <section class="card">
     <div class="stack roomy">
       <div>
-        <label>Full review direction</label>
+        <span class="field-label">Full review direction</span>
         <div class="seg" role="group" aria-label="Review direction">
           ${[["listen", "Hear → meaning"], ["speak", "Meaning → say it"], ["mix", "Mix"]].map(([v, t]) => `<button data-set-dir="${v}" aria-pressed="${s.direction === v}">${t}</button>`).join("")}
         </div>
       </div>
-      <div class="row">
+      <div class="row row-end">
         <div style="flex:1"><label for="npd">New cards per day</label><input id="npd" type="number" min="1" max="100" value="${s.newPerDay}" data-set="newPerDay"></div>
         <div style="flex:1"><label for="rate">Voice speed</label>
           <select id="rate" data-set="rate">${[[0.7, "Slow"], [0.9, "Natural"], [1, "Fast"]].map(([v, t]) => `<option value="${v}" ${Number(s.rate) === v ? "selected" : ""}>${t}</option>`).join("")}</select></div>
@@ -361,7 +372,7 @@ function settingsHTML() {
         <button class="btn sm" style="margin-top:8px" data-test-voice>Test voice</button>
       </div>
       <div>
-        <label>When I practise</label>
+        <span class="field-label">When I practise</span>
         ${anchorPicker()}
         <p class="small muted" style="margin:8px 0 0">Want a nudge on iPhone? Shortcuts app → Automation → Time of Day → Show Notification.</p>
       </div>
@@ -585,7 +596,7 @@ function viewSpeak() {
     <div class="romaji">${esc(it.romaji)}</div>
     <div class="english">${esc(it.english)}</div>
     <div class="status" style="color:${phase === "turn" ? "var(--good)" : "var(--muted)"}">${statusText}</div>
-    <div class="turn ${phase === "turn" ? "run" : ""}" style="--dur:${session.dur}ms"><i style="${phase === "rate" ? "width:100%" : ""}"></i></div>
+    <div class="turn ${phase === "turn" ? "run" : ""}" style="--dur:${session.dur}ms"><i style="${phase === "rate" ? "transform:scaleX(1)" : ""}"></i></div>
   </div>
   <div class="stack" style="margin-top:12px">
     ${phase === "rate"
