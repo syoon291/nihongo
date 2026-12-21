@@ -494,6 +494,119 @@
         { "id": "b23-05", "romaji": "Shitsurei shimasu", "english": "Excuse me / pardon me (polite / work)", "ja": "しつれいします", "words": "shitsurei = excuse me (entering, passing, leaving)" },
         { "id": "b23-06", "romaji": "Yokatta", "english": "Thank goodness / I'm glad", "ja": "よかった！", "words": "yokatta = thank goodness, glad to hear" }
       ]
+    },
+    {
+      "id": "b24",
+      "icon": "🛟",
+      "title": "Conversation lifelines & repair",
+      "can": "Keep a Japanese chat going even when you miss a word",
+      "list": "speak",
+      "items": [
+        { "id": "b24-01", "romaji": "Sore tte dō iu imi?", "english": "What does that mean?", "ja": "それって どういう いみ？", "words": "dō iu = what kind of · imi = meaning" },
+        { "id": "b24-02", "romaji": "Ima no kotoba, mō ikkai itte kureru?", "english": "Can you say that word one more time?", "ja": "いまの ことば、もう いっかい いって くれる？", "words": "kotoba = word · mō ikkai = one more time" },
+        { "id": "b24-03", "romaji": "Mō ichido yukkuri onegaishimasu", "english": "One more time slowly, please", "ja": "もう いちど ゆっくり おねがいします", "words": "mō ichido = once more · yukkuri = slowly" },
+        { "id": "b24-04", "romaji": "Sono kotoba, oshiete kureru?", "english": "Can you teach me that word?", "ja": "その ことば、おしえて くれる？", "words": "oshieru = teach, tell" },
+        { "id": "b24-05", "romaji": "Nihongo de nan te iu no?", "english": "How do you say it in Japanese?", "ja": "にほんごで なんて いうの？", "words": "nan te = what (called)" },
+        { "id": "b24-06", "romaji": "Chotto matte, shiraberu ne", "english": "Give me a sec, let me look it up", "ja": "ちょっと まって、しらべるね", "words": "shiraberu = look up, check" },
+        { "id": "b24-07", "romaji": "Sumimasen, chotto shirabemasu ne", "english": "Excuse me, let me look that up real quick", "ja": "すみません、ちょっと しらべますね", "words": "shirabemasu = look up (polite)" },
+        { "id": "b24-08", "romaji": "Mada benkyō-chū nan desu", "english": "I'm still studying Japanese", "ja": "まだ べんきょうちゅう なんです", "words": "benkyō-chū = in the middle of studying" },
+        { "id": "b24-09", "romaji": "Kore de atteru?", "english": "Did I say that right? / Is this right?", "ja": "これで あってる？", "words": "atteru = be right, match" },
+        { "id": "b24-10", "romaji": "Tsūjita?", "english": "Did that make sense? / Did you get what I meant?", "ja": "つうじた？", "words": "tsūjiru = get through, be understood" },
+        { "id": "b24-11", "romaji": "Umaku ienai kedo…", "english": "I can't phrase it well, but…", "ja": "うまく いえない けど…", "words": "umaku = well · ienai = can't say" },
+        { "id": "b24-12", "romaji": "Kantan na nihongo de onegaishimasu", "english": "In simple Japanese, please", "ja": "かんたんな にほんごで おねがいします", "words": "kantan = simple, easy" },
+        { "id": "b24-13", "romaji": "Memo shite mo ii?", "english": "Mind if I jot that down?", "ja": "メモ しても いい？", "words": "memo suru = take a note" },
+        { "id": "b24-14", "romaji": "A, sō iu koto ka!", "english": "Ohh, that's what you mean!", "ja": "あ、そういう ことか！", "words": "sō iu koto = that sort of thing, what you mean" }
+      ]
+    },
+    {
+      "id": "b25",
+      "icon": "🍻",
+      "title": "Restaurants & izakaya",
+      "can": "Order naturally, ask for recommendations, and split the check",
+      "list": "speak",
+      "items": [
+        { "id": "b25-01", "romaji": "Hitori desu / Futari desu", "english": "Table for one / two", "ja": "ひとりです。ふたりです。", "words": "hitori = one person · futari = two people" },
+        { "id": "b25-02", "romaji": "Aitemasu ka?", "english": "Do you have any seats open?", "ja": "あいてますか？", "words": "aku = be open, be free" },
+        { "id": "b25-03", "romaji": "Osusume wa nan desu ka?", "english": "What do you recommend?", "ja": "おすすめは なんですか？", "words": "osusume = recommendation" },
+        { "id": "b25-04", "romaji": "Toriaezu nama hitotsu!", "english": "Start me off with a draft beer!", "ja": "とりあえず なま ひとつ！", "words": "nama = draft beer" },
+        { "id": "b25-05", "romaji": "Sumimasen, chūmon onegaishimasu", "english": "Excuse me, ready to order", "ja": "すみません、ちゅうもん おねがいします", "words": "chūmon = order" },
+        { "id": "b25-06", "romaji": "Kore to kore, hitotsu zutsu kudasai", "english": "One of this and one of that, please", "ja": "これと これ、ひとつずつ ください", "words": "zutsu = each" },
+        { "id": "b25-07", "romaji": "Kore tte don'na ryōri desu ka?", "english": "What kind of dish is this?", "ja": "これって どんな りょうり ですか？", "words": "don'na = what kind of · ryōri = dish, cooking" },
+        { "id": "b25-08", "romaji": "Karai desu ka?", "english": "Is it spicy?", "ja": "からい ですか？", "words": "karai = spicy" },
+        { "id": "b25-09", "romaji": "Nuki ni dekimasu ka?", "english": "Can you leave it out?", "ja": "ぬきに できますか？", "words": "nuki = without, leaving out" },
+        { "id": "b25-10", "romaji": "Omizu moratte mo ii desu ka?", "english": "Could I get some water?", "ja": "おみず もらっても いいですか？", "words": "omizu = water (polite)" },
+        { "id": "b25-11", "romaji": "Onaji no mō ippai onegaishimasu", "english": "Same thing, one more glass please", "ja": "おなじの もう いっぱい おねがいします", "words": "onaji = same · ippai = one cup or glass" },
+        { "id": "b25-12", "romaji": "Okaikei onegaishimasu", "english": "Check, please", "ja": "おかいけい おねがいします", "words": "okaikei = bill, check" },
+        { "id": "b25-13", "romaji": "Betsu-betsu de daijōbu desu ka?", "english": "Is paying separately okay?", "ja": "べつべつで だいじょうぶ ですか？", "words": "betsu-betsu = separately" },
+        { "id": "b25-14", "romaji": "Meccha oishikatta desu! Gochisōsama deshita!", "english": "That was super good! Thanks for the meal!", "ja": "めっちゃ おいしかった です！ごちそうさまでした！", "words": "meccha = super, really · oishikatta = was delicious" }
+      ]
+    },
+    {
+      "id": "b26",
+      "icon": "🛍️",
+      "title": "Shops, cafes & errands",
+      "can": "Browse, ask prices or sizes, pay, and exit smoothly",
+      "list": "speak",
+      "items": [
+        { "id": "b26-01", "romaji": "Chotto miteru dake desu", "english": "Just looking, thanks", "ja": "ちょっと みてる だけです", "words": "dake = just, only" },
+        { "id": "b26-02", "romaji": "Kore, ikura desu ka?", "english": "How much is this?", "ja": "これ、いくら ですか？", "words": "ikura = how much" },
+        { "id": "b26-03", "romaji": "Shichaku shite mo ii desu ka?", "english": "Can I try this on?", "ja": "しちゃく しても いいですか？", "words": "shichaku = trying on clothes" },
+        { "id": "b26-04", "romaji": "Mō sukoshi ōkii saizu arimasu ka?", "english": "Do you have a slightly bigger size?", "ja": "もう すこし おおきい サイズ ありますか？", "words": "ōkii = big · saizu = size" },
+        { "id": "b26-05", "romaji": "Hoka no iro arimasu ka?", "english": "Do you have other colors?", "ja": "ほかの いろ ありますか？", "words": "hoka no = other · iro = color" },
+        { "id": "b26-06", "romaji": "Zaiko arimasu ka?", "english": "Do you have any in stock?", "ja": "ざいこ ありますか？", "words": "zaiko = inventory, stock" },
+        { "id": "b26-07", "romaji": "Kādo tsukaemasu ka?", "english": "Can I pay by card?", "ja": "カード つかえますか？", "words": "tsukaeru = can use" },
+        { "id": "b26-08", "romaji": "Koko de tabemasu / Mochi-kaeri de", "english": "For here / To go", "ja": "ここで たべます。もちかえりで。", "words": "mochi-kaeri = takeout, to go" },
+        { "id": "b26-09", "romaji": "Reshīto daijōbu desu", "english": "No receipt needed", "ja": "レシート だいじょうぶ です", "words": "reshīto = receipt" },
+        { "id": "b26-10", "romaji": "Menzei dekimasu ka?", "english": "Is tax-free available?", "ja": "めんぜい できますか？", "words": "menzei = tax-free" },
+        { "id": "b26-11", "romaji": "Kore, purezento-yō ni dekimasu ka?", "english": "Can you wrap this as a gift?", "ja": "これ、プレゼントように できますか？", "words": "-yō = for (a purpose)" },
+        { "id": "b26-12", "romaji": "Mō chotto kangaemasu, arigatō gozaimasu", "english": "I'll think about it a bit more, thank you", "ja": "もう ちょっと かんがえます、ありがとうございます", "words": "kangaeru = think about" }
+      ]
+    },
+    {
+      "id": "b27",
+      "icon": "💬",
+      "title": "Small talk & your work",
+      "can": "Talk about life in Japan, your tech work, and hobbies",
+      "list": "speak",
+      "items": [
+        { "id": "b27-01", "romaji": "Nihon ni kite dore gurai?", "english": "How long have you been in Japan?", "ja": "にほんに きて どれぐらい？", "words": "dore gurai = about how long" },
+        { "id": "b27-02", "romaji": "Mō ni-nen gurai sunderu yo", "english": "I've lived here about two years", "ja": "もう にねん ぐらい すんでるよ", "words": "sunderu = live, reside" },
+        { "id": "b27-03", "romaji": "Nihon no seikatsu, tanoshii yo", "english": "Life in Japan is fun", "ja": "にほんの せいかつ、たのしいよ", "words": "seikatsu = daily life · tanoshii = fun" },
+        { "id": "b27-04", "romaji": "Shigoto wa nani shiteru no?", "english": "What do you do for work?", "ja": "しごとは なに してるの？", "words": "shigoto = work, job" },
+        { "id": "b27-05", "romaji": "IT-kei no shigoto shiteru", "english": "I work in tech / IT", "ja": "アイティーけいの しごと してる", "words": "-kei = field, type" },
+        { "id": "b27-06", "romaji": "Apuri toka AI no tsūru o tsukutteru", "english": "I build apps and AI tools", "ja": "アプリとか エーアイの ツールを つくってる", "words": "toka = things like · tsukuru = make, build" },
+        { "id": "b27-07", "romaji": "Konpyūtā no enjinia desu", "english": "I'm a software / computer engineer", "ja": "コンピューターの エンジニア です", "words": "enjinia = engineer" },
+        { "id": "b27-08", "romaji": "Shumi wa nani?", "english": "What are your hobbies?", "ja": "しゅみは なに？", "words": "shumi = hobby" },
+        { "id": "b27-09", "romaji": "Yasumi no hi wa nani shiteru no?", "english": "What do you do on your days off?", "ja": "やすみの ひは なに してるの？", "words": "yasumi no hi = day off" },
+        { "id": "b27-10", "romaji": "Saikin hamatteru koto aru?", "english": "Anything you've been really into lately?", "ja": "さいきん はまってる こと ある？", "words": "saikin = lately · hamaru = get hooked on" },
+        { "id": "b27-11", "romaji": "Kono hen de osusume no mise aru?", "english": "Any favorite spots around here?", "ja": "この へんで おすすめの みせ ある？", "words": "kono hen = around here · mise = shop, spot" },
+        { "id": "b27-12", "romaji": "Kocchi no hō ga suki ka mo", "english": "I might actually like it better here", "ja": "こっちの ほうが すきかも", "words": "kocchi = this side · ka mo = might be" },
+        { "id": "b27-13", "romaji": "Sore meccha ii ne!", "english": "That's awesome! / Love that!", "ja": "それ めっちゃ いいね！", "words": "ii ne = nice, love that" },
+        { "id": "b27-14", "romaji": "Hanashite te tanoshii ne", "english": "Talking with you is really fun", "ja": "はなしてて たのしいね", "words": "hanasu = talk" }
+      ]
+    },
+    {
+      "id": "b28",
+      "icon": "✨",
+      "title": "Meeting people & making plans",
+      "can": "Talk about vibes, relationships, and set up hangouts naturally",
+      "list": "speak",
+      "items": [
+        { "id": "b28-01", "romaji": "Hajimemashite! Arekkusu tte yonde ne", "english": "Nice to meet you! Just call me Alex", "ja": "はじめまして！アレックスって よんでね", "words": "tte yonde = call me (casual)" },
+        { "id": "b28-02", "romaji": "Ki ni naru hito iru?", "english": "Do you have someone in mind / someone you're interested in?", "ja": "きに なる ひと いる？", "words": "ki ni naru = catch your interest, be on your mind" },
+        { "id": "b28-03", "romaji": "Suki na hito iru no?", "english": "Is there someone you like?", "ja": "すきな ひと いるの？", "words": "suki na hito = someone you like" },
+        { "id": "b28-04", "romaji": "Ima, kareshi / kanojo iru?", "english": "Do you have a boyfriend / girlfriend right now?", "ja": "いま、かれし いる？かのじょ いる？", "words": "kareshi = boyfriend · kanojo = girlfriend" },
+        { "id": "b28-05", "romaji": "Don'na hito ga taipu?", "english": "What kind of person is your type?", "ja": "どんな ひとが タイプ？", "words": "taipu = type" },
+        { "id": "b28-06", "romaji": "Yasashii hito ga ii na", "english": "I like someone kind", "ja": "やさしい ひとが いいな", "words": "yasashii = kind, gentle" },
+        { "id": "b28-07", "romaji": "Ochitsuiteru fun'iki da ne", "english": "You've got a really calm / grounded vibe", "ja": "おちついてる ふんいき だね", "words": "ochitsuiteru = calm, grounded · fun'iki = vibe" },
+        { "id": "b28-08", "romaji": "Issho ni ite raku da ne", "english": "It's really comfortable being with you", "ja": "いっしょに いて らくだね", "words": "issho ni = together · raku = easy, comfortable" },
+        { "id": "b28-09", "romaji": "Akarukute hanashiyasui ne", "english": "You're so bright and easy to talk to", "ja": "あかるくて はなしやすいね", "words": "akarui = bright, warm · -yasui = easy to do" },
+        { "id": "b28-10", "romaji": "RAIN kōkan shite mo ii?", "english": "Mind if we swap LINE?", "ja": "ライン こうかん しても いい？", "words": "kōkan = exchange, swap" },
+        { "id": "b28-11", "romaji": "Kondo gohan ikō yo", "english": "Let's grab food sometime", "ja": "こんど ごはん いこうよ", "words": "kondo = next time, sometime · gohan = meal" },
+        { "id": "b28-12", "romaji": "Raishū aiteru hi aru?", "english": "Any days you're free next week?", "ja": "らいしゅう あいてる ひ ある？", "words": "raishū = next week · aiteru = free, open" },
+        { "id": "b28-13", "romaji": "Doyōbi no yoru wa dō?", "english": "How about Saturday night?", "ja": "どようびの よるは どう？", "words": "doyōbi = Saturday · yoru = night" },
+        { "id": "b28-14", "romaji": "Kyō arigatō, mata aō ne!", "english": "Thanks for today, let's hang out again!", "ja": "きょう ありがとう、また あおうね！", "words": "mata = again · aō = let's meet" }
+      ]
     }
   ]
 }
