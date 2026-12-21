@@ -607,6 +607,46 @@
         { "id": "b28-13", "romaji": "Doyōbi no yoru wa dō?", "english": "How about Saturday night?", "ja": "どようびの よるは どう？", "words": "doyōbi = Saturday · yoru = night" },
         { "id": "b28-14", "romaji": "Kyō arigatō, mata aō ne!", "english": "Thanks for today, let's hang out again!", "ja": "きょう ありがとう、また あおうね！", "words": "mata = again · aō = let's meet" }
       ]
+    },
+    {
+      "id": "b29",
+      "icon": "🍣",
+      "title": "Local counters & chef chat",
+      "can": "Walk into Japanese-only counter shops, trust the chef, and react naturally",
+      "list": "speak",
+      "items": [
+        { "id": "b29-01", "romaji": "Kauntā de ii desu ka?", "english": "Is sitting at the counter okay?", "ja": "かうんたー で いい ですか？", "words": "kauntā = counter seat" },
+        { "id": "b29-02", "romaji": "Nihongo yomemasen, masutā no osusume de onegaishimasu", "english": "I can't read Japanese — chef's choice please!", "ja": "にほんご よめません、ますたー の おすすめ で おねがいします", "words": "yomemasen = can't read · masutā = chef/owner · osusume = recommendation" },
+        { "id": "b29-03", "romaji": "Yoyaku shita Arekkusu desu", "english": "I'm Alex, I have a reservation", "ja": "よやく した あれっくす です", "words": "yoyaku = reservation" },
+        { "id": "b29-04", "romaji": "Kirai na mono wa nai desu, zenbu daijōbu desu", "english": "I don't dislike anything, everything is fine!", "ja": "きらい な もの は ない です、ぜんぶ だいじょうぶ です", "words": "kirai na mono = foods you dislike · zenbu = everything" },
+        { "id": "b29-05", "romaji": "Kore wa nani ga haitteru n desu ka?", "english": "What's inside this?", "ja": "これ は なに が はいってる ん ですか？", "words": "haitteru = is inside / contains" },
+        { "id": "b29-06", "romaji": "Kore dō yatte tabemasu ka?", "english": "How do you eat this?", "ja": "これ どう やって たべますか？", "words": "dō yatte = how do you · tabemasu = eat" },
+        { "id": "b29-07", "romaji": "Hajimete tabemasu!", "english": "It's my first time trying this!", "ja": "はじめて たべます！", "words": "hajimete = first time" },
+        { "id": "b29-08", "romaji": "Totemo yawarakai! Mecha umai!", "english": "So tender! Crazy delicious!", "ja": "とても やわらかい！ めちゃ うまい！", "words": "yawarakai = soft, tender · mecha umai = super delicious" },
+        { "id": "b29-09", "romaji": "Ii kaori desu ne!", "english": "It smells amazing!", "ja": "いい かおり ですね！", "words": "kaori = aroma, smell" },
+        { "id": "b29-10", "romaji": "Wasabi ga tsuyoi!", "english": "The wasabi is strong!", "ja": "わさび が つよい！", "words": "tsuyoi = strong" }
+      ]
+    },
+    {
+      "id": "b30",
+      "icon": "🏮",
+      "title": "Bonding with locals & regulars",
+      "can": "Break the ice with chefs, shop owners, and locals so conversations flow",
+      "list": "speak",
+      "items": [
+        { "id": "b30-01", "romaji": "Onaka suita!", "english": "I'm hungry!", "ja": "おなか すいた！", "words": "onaka = stomach · suita = got empty" },
+        { "id": "b30-02", "romaji": "Dore kurai mae kara yattemasu ka?", "english": "How long have you been running this place?", "ja": "どれ くらい まえ から やってますか？", "words": "dore kurai mae kara = since how long ago · yattemasu = running/doing" },
+        { "id": "b30-03", "romaji": "Kazoku no resutoran desu ka?", "english": "Is this a family-run restaurant?", "ja": "かぞく の れすとらん ですか？", "words": "kazoku = family" },
+        { "id": "b30-04", "romaji": "O-shusshin wa doko desu ka?", "english": "Where are you originally from?", "ja": "おしゅっしん は どこ ですか？", "words": "shusshin = hometown / where you're from" },
+        { "id": "b30-05", "romaji": "Insutaguramu de mita koto arimasu", "english": "I saw this place on Instagram!", "ja": "いんすたぐらむ で みた こと あります", "words": "mita koto arimasu = have seen before" },
+        { "id": "b30-06", "romaji": "Nihongo chotto dake, ni pāsento!", "english": "Just a little Japanese — like 2%!", "ja": "にほんご ちょっと だけ、に ぱーせんと！", "words": "chotto dake = just a little · ni pāsento = 2 percent" },
+        { "id": "b30-07", "romaji": "Jōdan, jōdan!", "english": "Just kidding, just kidding!", "ja": "じょうだん、じょうだん！", "words": "jōdan = joke, kidding" },
+        { "id": "b30-08", "romaji": "Hisashiburi desu! Oboetemasu ka?", "english": "Long time no see! Do you remember me?", "ja": "ひさしぶり です！ おぼえてますか？", "words": "hisashiburi = long time no see · oboetemasu = remember" },
+        { "id": "b30-09", "romaji": "Hontō ni daijōbu desu ka? Arigatō gozaimasu!", "english": "Are you really sure? Thank you so much!", "ja": "ほんとう に だいじょうぶ ですか？ ありがとう ございます！", "words": "hontō ni = really" },
+        { "id": "b30-10", "romaji": "Nomi-hōdai arimasu ka?", "english": "Do you have all-you-can-drink?", "ja": "のみほうだい ありますか？", "words": "nomi-hōdai = all-you-can-drink" },
+        { "id": "b30-11", "romaji": "Tanoshikatta desu!", "english": "That was so much fun!", "ja": "たのしかった です！", "words": "tanoshikatta = was fun" },
+        { "id": "b30-12", "romaji": "Mata kimasu! Ganbatte kudasai!", "english": "I'll come back again! Keep up the great work!", "ja": "また きます！ がんばって ください！", "words": "mata kimasu = I'll come again · ganbatte = keep going / good luck" }
+      ]
     }
   ]
 }

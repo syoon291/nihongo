@@ -340,7 +340,7 @@ export function buildReflexQueue(setId = "all", rnd = Math.random) {
 
 // Blind Ear (no multiple choice): builds a listening queue from learned items
 // or real-life survival batches so you decode audio without 4-choice crutches.
-const REAL_LIFE_BATCHES = new Set(["b1", "b2", "b3", "b4", "b24", "b25", "b26", "b27", "b28"]);
+const REAL_LIFE_BATCHES = new Set(["b1", "b2", "b3", "b4", "b24", "b25", "b26", "b27", "b28", "b29", "b30"]);
 
 export function buildBlindQueue(items, cards = {}, source = "learned", { limit = 12, rnd = Math.random } = {}) {
   const withAudio = (items || []).filter((it) => it && it.ja && it.batch !== "catch");
