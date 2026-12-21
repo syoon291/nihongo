@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import subprocess
 import time
 from pathlib import Path
 import edge_tts
@@ -22,6 +23,7 @@ CONTENT = ROOT / "content.json"
 AUDIO_DIR = ROOT / "audio"
 
 DEFAULT_VOICE = "ja-JP-NanamiNeural"
+MALE_VOICE = "ja-JP-KeitaNeural"
 
 EXPRESSIVE = {
     "b2-01": ("うん。ええ。", "+0%", "+0Hz"),
@@ -59,11 +61,13 @@ async def gen_one(sem: asyncio.Semaphore, item: dict, overwrite: bool) -> tuple[
     if out_mp3.exists() and not overwrite:
         return iid, out_mp3.stat().st_size
 
-    text, rate, pitch = EXPRESSIVE.get(iid, (item["ja"], "-2%", "+0Hz"))
+    voice = MALE_VOICE if item.get("voice") == "keita" else DEFAULT_VOICE
+    default_rate = "+4%" if iid.startswith("rx-0") or iid.startswith("rx-1") else "-2%"
+    text, rate, pitch = EXPRESSIVE.get(iid, (item["ja"], default_rate, "+0Hz"))
     async with sem:
         for attempt in range(4):
             try:
-                comm = edge_tts.Communicate(text, voice=DEFAULT_VOICE, rate=rate, pitch=pitch)
+                comm = edge_tts.Communicate(text, voice=voice, rate=rate, pitch=pitch)
                 await comm.save(str(out_mp3))
                 return iid, out_mp3.stat().st_size
             except Exception:
@@ -73,7 +77,16 @@ async def gen_one(sem: asyncio.Semaphore, item: dict, overwrite: bool) -> tuple[
     return iid, 0
 
 
-async def run(only_batches: set[str] | None, overwrite: bool) -> None:
+def load_reflex_items() -> list[dict]:
+    code = (
+        "import { BAILOUT_PHRASES, REFLEX_SCENARIOS } from './reflex.js';"
+        "console.log(JSON.stringify([...BAILOUT_PHRASES, ...REFLEX_SCENARIOS]));"
+    )
+    out = subprocess.check_output(["node", "--input-type=module", "-e", code], cwd=ROOT, text=True)
+    return json.loads(out)
+
+
+async def run(only_batches: set[str] | None, overwrite: bool, include_reflex: bool) -> None:
     t0 = time.time()
     AUDIO_DIR.mkdir(parents=True, exist_ok=True)
     data = json.loads(CONTENT.read_text(encoding="utf-8"))
@@ -82,6 +95,8 @@ async def run(only_batches: set[str] | None, overwrite: bool) -> None:
         if only_batches and b["id"] not in only_batches:
             continue
         todo.extend(b["items"])
+    if include_reflex or (only_batches and "reflex" in only_batches):
+        todo.extend(load_reflex_items())
 
     sem = asyncio.Semaphore(8)
     results = await asyncio.gather(*(gen_one(sem, it, overwrite) for it in todo))
@@ -91,10 +106,11 @@ async def run(only_batches: set[str] | None, overwrite: bool) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", nargs="*", help="Only generate specific batch ids (e.g. b22 b23)")
+    ap.add_argument("--only", nargs="*", help="Only generate specific batch ids (e.g. b24 b25 reflex)")
     ap.add_argument("--overwrite", action="store_true", help="Regenerate existing MP3 files")
+    ap.add_argument("--reflex", action="store_true", help="Also generate reflex/bailout MP3s")
     args = ap.parse_args()
-    asyncio.run(run(set(args.only) if args.only else None, args.overwrite))
+    asyncio.run(run(set(args.only) if args.only else None, args.overwrite, args.reflex or not args.only))
 
 
 if __name__ == "__main__":

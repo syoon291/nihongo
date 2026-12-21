@@ -5,6 +5,7 @@ import { setAccountHooks, accountsOn, accountProblem, accountHTML, handleAccount
 import { blank, normalize, validateBackup } from "./backup.js";
 import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
 import { PLACEMENT_QUESTIONS, EAR_COMFORT, buildPlacementChoices, scorePlacement, formatPlacementReport } from "./placement.js";
+import { BAILOUT_PHRASES, REFLEX_SCENARIOS, REFLEX_SETS, buildReflexQueue, buildBlindQueue } from "./reflex.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
@@ -164,6 +165,9 @@ const allItems = () => [...items.values(), ...catchMap.values()];
 // ------------------------------------------------------------------ helpers
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 const PLAY = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>`;
+const SLOW_RATE = 0.68;
+const playControlsHTML = (id, { small = false } = {}) =>
+  `<div class="play-row"><button class="play${small ? " sm" : ""}" data-play="${esc(id)}" aria-label="Play normal speed">${PLAY}</button><button class="btn sm slow-btn" data-play-slow="${esc(id)}" aria-label="Play slowly at 0.7x speed">0.7× Slow</button></div>`;
 let announceTimer = null;
 function announce(msg) {
   const el = document.getElementById("announcer");
@@ -200,11 +204,12 @@ function updateChrome() {
 let tab = "home";
 let session = null; // per-tab transient state
 // Screens opened from another tab keep that tab lit.
-const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", words: "learn", test: "learn" };
+const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", blind: "learn", reflex: "learn", words: "learn", test: "learn" };
 function go(next, opts = {}) {
   stopAudio();
   clearTimeout(speakTimer);
   clearTimeout(dailyTimer);
+  clearTimeout(reflexTimer);
   tab = next; session = opts.session ?? null;
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[tab] || tab) ? "page" : "false");
   const first = renderedTab === null;
@@ -227,9 +232,9 @@ function go(next, opts = {}) {
 let renderedTab = null;
 function render() {
   updateChrome();
-  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, words: viewWords, test: viewTest, settings: viewSettings };
+  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, blind: viewBlind, reflex: viewReflex, words: viewWords, test: viewTest, settings: viewSettings };
   // A running session takes the whole screen: no header, no tabs. Only screens with their own way out.
-  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice"].includes(tab) && !!session?.queue) || (tab === "test" && session?.stage === "run"));
+  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice", "blind", "reflex"].includes(tab) && !!session?.queue) || (tab === "test" && session?.stage === "run"));
   // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
   const panel = (d) => d.id || d.className;
   const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
@@ -424,7 +429,7 @@ function viewDaily() {
   if (!it) { setTimeout(() => { if (session === s && s.steps[s.i] === step) nextStep(s); }); return ""; } // a sync removed it mid-session; openStep skips it
   const enter = s.enter ? " enter" : "";
   s.enter = false;
-  const play = it.ja ? `<button class="play" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>` : "";
+  const play = it.ja ? playControlsHTML(it.id) : "";
   const top = `<div class="row session-top"><button class="btn sm ghost" data-go="home" aria-label="Stop for now">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${s.steps.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.steps.length) * 100}%"></i></div></div>`;
   const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}`;
   if (step.kind === "new") return `${top}
@@ -469,11 +474,13 @@ function viewLearn() {
   <h2>Practice</h2>
   <p class="sub">Extra practice, whenever you want it.</p>
   <div class="modes">
+    ${modeHTML("blind", "Blind Ear", "No choices · decode", `data-go="blind"`)}
+    ${modeHTML("reflex", "Konbini Reflex", `${REFLEX_SCENARIOS.length} real counters`, `data-go="reflex"`)}
     ${modeHTML("review", "Review", due ? `${due} due` : "All caught up", `data-go="review"`)}
     ${modeHTML("shadow", "Shadowing", "Repeat out loud", `data-go="speak"`)}
-    ${modeHTML("listen", "Listening", learnedListen >= 2 ? `${learnedListen} words` : "Learn 2 words first", `data-practice="learned" ${learnedListen >= 2 ? "" : "disabled"}`)}
+    ${modeHTML("listen", "Quiz (4 choices)", learnedListen >= 2 ? `${learnedListen} words` : "Learn 2 words first", `data-practice="learned" ${learnedListen >= 2 ? "" : "disabled"}`)}
     ${modeHTML("words", "Word list", `${items.size} phrases`, `data-go="words"`)}
-    ${modeHTML("test", "Level test", latestTest ? `${latestTest.level?.label || "Done"} · ${latestTest.scores?.overall?.pct ?? 0}%` : "Rank across all 23 lessons", `data-go="test"`, " wide")}
+    ${modeHTML("test", "Level test", latestTest ? `${latestTest.level?.label || "Done"} · ${latestTest.scores?.overall?.pct ?? 0}%` : `Rank across ${batches.length} lessons`, `data-go="test"`, " wide")}
   </div>
   <h3>Lessons</h3>
   <p class="sub small">${left ? `${left} new card${left === 1 ? "" : "s"} left in today's limit.` : "Today's new cards are done. Extra is fine, but reviews matter more."}</p>
@@ -488,6 +495,8 @@ function viewLearn() {
   </ul>`;
 }
 const MODE_ICONS = {
+  blind: '<path d="M6 10a6 6 0 0 1 12 0c0 4-2.5 5.5-3.5 7.5-.5 1-1.3 1.5-2.3 1.5-1.4 0-2.2-1-2.2-2.2M10 10a2 2 0 0 1 4 0c0 1.4-1 2-1.5 3"/>',
+  reflex: '<path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/>',
   review: '<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
   shadow: '<path d="M12 3a3 3 0 0 1 3 3v6a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM5 11a7 7 0 0 0 14 0M12 18v3"/>',
   listen: '<path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/>',
@@ -544,7 +553,7 @@ function viewReview() {
   const dir = session.dir ||= (s === "mix" ? (Math.random() < 0.5 ? "listen" : "speak") : s);
   const listenFront = dir === "listen" && it.ja;
   const front = listenFront
-    ? `<button class="play" data-play="${id}" aria-label="Play audio">${PLAY}</button><div class="hint">What does it mean?</div>`
+    ? `${playControlsHTML(id)}<div class="hint">What does it mean?</div>`
     : `<div class="english" style="font-size:24px;color:var(--ink)">${esc(it.english)}</div><div class="hint">Say it in Japanese, out loud.</div>`;
   const back = `
     <div class="romaji">${esc(it.romaji)}</div>
@@ -662,7 +671,7 @@ function viewPractice() {
   return `
   <div class="row">${back}<span class="spacer"></span><span class="muted small">${i + 1}/${queue.length}</span></div>
   <div class="card flash" style="margin-top:10px">
-    <button class="play" data-play="${id}" aria-label="Play audio">${PLAY}</button>
+    ${playControlsHTML(id)}
     ${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}
     <div class="hint">${answered ? (picked === id ? "Right." : "Not quite: listen once more.") : s.noAudio ? "No Japanese voice here, so read it instead. What does it mean?" : "What does it mean?"}</div>
   </div>
@@ -842,7 +851,10 @@ function viewTestRun(s) {
     return `${top}
     <div class="card flash${enter}">
       <span class="tag new-tag">${esc(partLabel)}</span>
-      <button class="play" data-play-test aria-label="Play audio">${PLAY}</button>
+      <div class="play-row">
+        <button class="play" data-play-test aria-label="Play normal speed">${PLAY}</button>
+        <button class="btn sm slow-btn" data-play-test-slow aria-label="Play slowly at 0.7x speed">0.7× Slow</button>
+      </div>
       ${answered || s.usedHint || s.noAudio ? `<div class="romaji${q.kind === "stretch-ear" ? " pt-long" : ""}">${esc(it.romaji)}</div>` : `<button class="btn sm ghost" style="margin:0 auto" data-test-hint>Show romaji hint</button>`}
       ${answered && it.words ? wordsHTML(it) : ""}
       <div class="hint${answered ? (isRight ? " yes" : " no") : ""}">${answered ? (isRight ? "Got it!" : isSkip ? "Skipped — good to know." : "Not quite — listen once more.") : s.noAudio ? "Audio unavailable — read the romaji. What does it mean?" : "Listen and pick the meaning."}</div>
@@ -903,6 +915,7 @@ function testAct(d) {
   }
   const q = PLACEMENT_QUESTIONS[s.i];
   if ("playTest" in d && q) { speak(testAudioTarget(q)); return; }
+  if ("playTestSlow" in d && q) { speak(testAudioTarget(q), { rate: SLOW_RATE }); return; }
   if ("testComfort" in d) { s.earComfort = d.testComfort; render(); return; }
   if ("testFinish" in d) {
     const goalEl = document.getElementById("pt-goal-note");
@@ -972,14 +985,155 @@ async function copyPlacementResult(id) {
   }
 }
 
-// ------------------------------------------------------------------ REAL LIFE (log + word catcher)
+// ------------------------------------------------------------------ BLIND EAR (zero multiple choice — decode by ear)
+function startBlind(source) {
+  const queue = buildBlindQueue([...items.values()], state.cards, source, { limit: 12 });
+  if (!queue.length) return toast("Learn a few cards first, or pick Real-life phrases.");
+  const s = { source, queue, i: 0, revealed: false, usedSlow: false, replays: 0, fast: 0, slowOk: 0, blurred: 0, retried: new Set(), enter: true, shownAt: Date.now() };
+  go("blind", { session: s });
+  speak(itemOf(queue[0]));
+}
+function viewBlind() {
+  if (!session?.queue) {
+    const learnedN = [...items.values()].filter((it) => it.ja && state.cards[it.id]).length;
+    return `
+    <button class="btn sm ghost" data-go="learn">← Practice</button>
+    <h2>Blind Ear</h2>
+    <p class="sub">No multiple choice. Hear normal speed, drop to 0.7× Slow if it's a blur, then replay normal until your ear unlocks it.</p>
+    <div class="stack">
+      <button class="btn primary block big" data-blind="reallife">Real-life phrases (12)</button>
+      <button class="btn block" data-blind="learned" ${learnedN ? "" : "disabled"}>My learned phrases (${learnedN})</button>
+      <button class="btn block ghost" data-blind="all">Random mix across all ${batches.length} lessons</button>
+      <h3>Or a single lesson</h3>
+      <ul class="list">${batches.map((b) => `<li><button class="batch-btn" data-blind="${esc(b.id)}"><span class="t"><b>${esc(b.title)}</b><span>${b.items.length} phrases</span></span><span class="tag">drill</span></button></li>`).join("")}</ul>
+    </div>`;
+  }
+  const s = session;
+  if (s.i >= s.queue.length) {
+    return `<div class="card empty"><b>Blind Ear done 👂</b>${s.fast} fast · ${s.slowOk} needed slow · ${s.blurred} blurred (retried once).
+      <div class="stack" style="margin-top:16px"><button class="btn primary block" data-blind="${esc(s.source)}">Go again</button><button class="btn block" data-go="blind">Pick another set</button></div></div>`;
+  }
+  const it = itemOf(s.queue[s.i]);
+  const enter = s.enter ? " enter" : "";
+  s.enter = false;
+  const top = `<div class="row session-top"><button class="btn sm ghost" data-go="blind" aria-label="Exit Blind Ear">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Blind Ear progress" aria-valuemin="0" aria-valuemax="${s.queue.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.queue.length) * 100}%"></i></div><span class="muted small">${s.i + 1}/${s.queue.length}</span></div>`;
+  return `${top}
+  <div class="card flash${enter}">
+    <span class="tag new-tag">No choices · Blind Ear</span>
+    ${s.revealed
+      ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}${playControlsHTML(it.id, { small: true })}`
+      : `${playControlsHTML(it.id)}<div class="hint">${s.usedSlow ? "Now hit Play at normal speed — does it click?" : "Say or think what it means out loud before checking. Tap 0.7× Slow if it's a blur."}</div>`}
+  </div>
+  <div class="actions">
+    ${s.revealed
+      ? `<div class="grades" style="grid-template-columns:repeat(3,1fr)">
+           <button class="btn again" data-blind-rate="blurred">Blurred</button>
+           <button class="btn" data-blind-rate="slowOk">Needed slow</button>
+           <button class="btn primary" data-blind-rate="fast">Got it fast</button>
+         </div>`
+      : `<button class="btn primary block big" data-blind-reveal>Check meaning</button>`}
+  </div>`;
+}
+
+// ------------------------------------------------------------------ KONBINI & COUNTER REFLEX (off-script under pressure)
+let reflexTimer = null;
+function startReflex(setId = "all") {
+  const queue = buildReflexQueue(setId);
+  const s = { setId, queue, i: 0, phase: "listen", revealed: false, peekBail: false, dur: 4200, handled: 0, bailed: 0, froze: 0, retried: new Set(), enter: true, shownAt: Date.now() };
+  go("reflex", { session: s });
+  runReflex();
+}
+async function runReflex() {
+  clearTimeout(reflexTimer);
+  const s = session;
+  if (!s || tab !== "reflex" || s.i >= s.queue.length) return;
+  const sc = s.queue[s.i];
+  s.phase = "listen"; s.revealed = false; s.peekBail = false; s.enter = true; s.shownAt = Date.now();
+  render();
+  await speak(sc);
+  if (session !== s || tab !== "reflex" || s.revealed) return;
+  s.phase = "respond"; render();
+  reflexTimer = setTimeout(() => {
+    if (session === s && tab === "reflex" && !s.revealed) { s.phase = "ready"; render(); }
+  }, s.dur);
+}
+function viewReflex() {
+  if (!session?.queue) {
+    return `
+    <button class="btn sm ghost" data-go="learn">← Practice</button>
+    <h2>Konbini &amp; Counter Reflex</h2>
+    <p class="sub">Real fast clerk keigo with zero multiple choice. Hear the line, fire back a reply out loud before time runs out, or use your bailout line smoothly.</p>
+    <div class="stack">
+      ${REFLEX_SETS.map((set, idx) => {
+        const n = REFLEX_SCENARIOS.filter(set.filter).length;
+        return `<button class="btn ${idx === 0 ? "primary big" : ""} block" data-reflex="${esc(set.id)}">${esc(set.label)} (${n})</button>`;
+      }).join("")}
+      <button class="btn block ghost" data-go="life">Open "Stuck? Bailout" pocket sheet</button>
+    </div>`;
+  }
+  const s = session;
+  if (s.i >= s.queue.length) {
+    return `<div class="card empty"><b>Reflex drill done ⚡</b>${s.handled} handled · ${s.bailed} used bailout · ${s.froze} froze (retried once).
+      <div class="stack" style="margin-top:16px"><button class="btn primary block" data-reflex="${esc(s.setId)}">Run it again</button><button class="btn block" data-go="reflex">Pick another set</button></div></div>`;
+  }
+  const sc = s.queue[s.i];
+  const enter = s.enter ? " enter" : "";
+  s.enter = false;
+  const top = `<div class="row session-top"><button class="btn sm ghost" data-go="reflex" aria-label="Exit Konbini Reflex">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Reflex progress" aria-valuemin="0" aria-valuemax="${s.queue.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.queue.length) * 100}%"></i></div><span class="muted small">${s.i + 1}/${s.queue.length}</span></div>`;
+  const playRow = `<div class="play-row"><button class="play${s.revealed ? " sm" : ""}" data-play-reflex aria-label="Replay clerk normal speed">${PLAY}</button><button class="btn sm slow-btn" data-play-reflex-slow aria-label="Replay clerk at 0.7x slow">0.7× Slow</button></div>`;
+  return `${top}
+  <div class="card flash${enter}">
+    <span class="tag new-tag">${esc(sc.sceneLabel)} · Real-time</span>
+    ${s.revealed
+      ? `<div class="romaji pt-long">${esc(sc.romaji)}</div>
+         <div class="english">${esc(sc.english)}</div>
+         ${wordsHTML(sc)}
+         <div class="rx-cue">${esc(sc.cue)}</div>
+         <div class="rx-replies">
+           <div class="small muted" style="font-weight:700;text-transform:uppercase;letter-spacing:.05em">Say back</div>
+           ${sc.replies.map((r) => `<div class="rx-reply"><span class="muted small">${esc(r.label)}</span><b>${esc(r.romaji)}</b></div>`).join("")}
+         </div>
+         ${playRow}`
+      : `${playRow}
+         <div class="status" style="color:${s.phase === "respond" ? "var(--good)" : "var(--muted)"}">${s.phase === "listen" ? "Clerk is talking…" : s.phase === "respond" ? "Answer out loud now!" : "Check how you did"}</div>
+         <div class="turn ${s.phase === "respond" ? "run" : ""}" style="--dur:${s.dur}ms"><i style="${s.phase === "ready" ? "transform:scaleX(1)" : ""}"></i></div>
+         ${s.peekBail
+           ? `<div class="rx-bail-peek"><b>Daijōbu desu</b> (I'm good) · <b>Sumimasen, mō ikkai onegaishimasu</b> (One more time)</div>`
+           : `<button class="btn sm ghost" style="margin:4px auto 0" data-reflex-bail>Blanked out? Peek bailout</button>`}`}
+  </div>
+  <div class="actions">
+    ${s.revealed
+      ? `<div class="grades" style="grid-template-columns:repeat(3,1fr)">
+           <button class="btn again" data-reflex-rate="froze">Froze</button>
+           <button class="btn" data-reflex-rate="bailed">Bailout</button>
+           <button class="btn primary" data-reflex-rate="handled">Handled it</button>
+         </div>`
+      : `<button class="btn primary block big" data-reflex-reveal>Check what they said</button>`}
+  </div>`;
+}
+
+// ------------------------------------------------------------------ REAL LIFE (bailout sheet + log + word catcher)
 function viewLife() {
   const learnedSpeak = [...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]);
   const usedToday = new Set(state.used.filter((u) => u.day === today()).map((u) => u.id));
   const recent = [...state.used].reverse().slice(0, 8);
   return `
   <h2>Real life</h2>
-  <p class="sub">Tap a phrase when you use it on a real person. Catch words you hear so they don't slip away.</p>
+  <p class="sub">Emergency lines when everything turns into a blur, plus your real-world phrase log.</p>
+
+  <section class="card stack bailout-card">
+    <div class="row">
+      <span class="t"><b>Stuck? Say one of these</b><span class="muted small">Tap Play to lock these 7 lines into muscle memory before walking into a shop.</span></span>
+    </div>
+    <ul class="list bailout-list">
+      ${BAILOUT_PHRASES.map((p) => `
+        <li>
+          <button class="play sm" data-play-bail="${esc(p.id)}" aria-label="Play ${esc(p.romaji)}">${PLAY}</button>
+          <span class="t"><b>${esc(p.romaji)}</b><span>${esc(p.english)}</span><span class="words">${esc(p.when)}</span></span>
+        </li>`).join("")}
+    </ul>
+    <button class="btn primary block" data-go="reflex">Drill Konbini &amp; Counter Reflex →</button>
+  </section>
 
   <h3>Word catcher</h3>
   <form class="card stack" data-catch>
@@ -1046,11 +1200,61 @@ $view.addEventListener("click", (e) => {
   if (d.account) return handleAccountAct(d.account);
   if (d.go) return go(d.go);
   if (d.play) return speak(itemOf(d.play));
-  if ("playTest" in d || "testExit" in d || "testHint" in d || d.testPick || "testSkip" in d || "testNext" in d || "testReveal" in d || d.testRate || "testBuild" in d || "testBuildSkip" in d || d.testComfort || "testFinish" in d) return testAct(d);
+  if (d.playSlow) {
+    if (tab === "blind" && session?.queue) { session.usedSlow = true; render(); }
+    return speak(itemOf(d.playSlow), { rate: SLOW_RATE });
+  }
+  if (d.playBail) {
+    const p = BAILOUT_PHRASES.find((x) => x.id === d.playBail);
+    if (p) return speak(p);
+    return;
+  }
+  if ("playTest" in d || "playTestSlow" in d || "testExit" in d || "testHint" in d || d.testPick || "testSkip" in d || "testNext" in d || "testReveal" in d || d.testRate || "testBuild" in d || "testBuildSkip" in d || d.testComfort || "testFinish" in d) return testAct(d);
   if ("testStart" in d) return startLevelTest();
   if (d.testCopy) return copyPlacementResult(d.testCopy);
   if (d.testView) return go("test", { session: { stage: "home", selectedId: d.testView } });
   if (d.learn) return startLearn(d.learn);
+
+  if (d.blind) return startBlind(d.blind);
+  if ("blindReveal" in d && tab === "blind" && session?.queue && !session.revealed) {
+    session.revealed = true; session.shownAt = Date.now(); render();
+    const it = itemOf(session.queue[session.i]);
+    if (it) announce(`${it.romaji}: ${it.english}`);
+    return;
+  }
+  if (d.blindRate && tab === "blind" && session?.queue && session.revealed) {
+    if (!["blurred", "slowOk", "fast"].includes(d.blindRate)) return;
+    const id = session.queue[session.i];
+    if (!session.retried.has(id)) session[d.blindRate]++;
+    if (d.blindRate === "blurred" && !session.retried.has(id)) { session.retried.add(id); session.queue.push(id); }
+    bump("practiced"); save();
+    session.i++; session.revealed = false; session.usedSlow = false; session.enter = true; session.shownAt = Date.now();
+    render();
+    if (session.i < session.queue.length) speak(itemOf(session.queue[session.i]));
+    return;
+  }
+
+  if (d.reflex) return startReflex(d.reflex);
+  if ("playReflex" in d && tab === "reflex" && session?.queue?.[session.i]) return speak(session.queue[session.i]);
+  if ("playReflexSlow" in d && tab === "reflex" && session?.queue?.[session.i]) return speak(session.queue[session.i], { rate: SLOW_RATE });
+  if ("reflexBail" in d && tab === "reflex" && session?.queue && !session.revealed) { session.peekBail = true; render(); return; }
+  if ("reflexReveal" in d && tab === "reflex" && session?.queue && !session.revealed) {
+    clearTimeout(reflexTimer);
+    session.revealed = true; session.phase = "ready"; session.shownAt = Date.now(); render();
+    const sc = session.queue[session.i];
+    if (sc) announce(`${sc.romaji}: ${sc.english}`);
+    return;
+  }
+  if (d.reflexRate && tab === "reflex" && session?.queue && session.revealed) {
+    if (!["froze", "bailed", "handled"].includes(d.reflexRate)) return;
+    const sc = session.queue[session.i];
+    if (!session.retried.has(sc.id)) session[d.reflexRate]++;
+    if (d.reflexRate === "froze" && !session.retried.has(sc.id)) { session.retried.add(sc.id); session.queue.push(sc); }
+    bump("practiced"); save();
+    session.i++;
+    if (session.i >= session.queue.length) return render();
+    return runReflex();
+  }
 
   if ("daily" in d) return startDaily();
   if (d.dailyNew || d.dailyPick || "dailyNext" in d || "dailyReveal" in d || d.dailySaid) return dailyAct(d);

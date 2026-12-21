@@ -314,7 +314,7 @@ label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; acce
 .mode b { font-size: 18px; margin-top: 14px; }
 .mode span { font-size: 14px; font-weight: 600; }
 .mode:disabled { filter: grayscale(.75); cursor: default; }
-.m-review { background: #b52d22; } .m-shadow { background: #1f6b8f; } .m-listen { background: #6a4aa8; } .m-words { background: #24704a; } .m-test { background: #8a4b08; }
+.m-blind { background: #15616d; } .m-reflex { background: #9e2a2b; } .m-review { background: #b52d22; } .m-shadow { background: #1f6b8f; } .m-listen { background: #6a4aa8; } .m-words { background: #24704a; } .m-test { background: #8a4b08; }
 .mode.wide { grid-column: 1 / -1; min-height: 82px; display: grid; grid-template-columns: 32px 1fr; column-gap: 14px; align-content: center; align-items: center; }
 .mode.wide svg { grid-row: 1 / 3; margin-bottom: 0; }
 .mode.wide b { grid-column: 2; margin-top: 0; }
@@ -354,6 +354,18 @@ label.check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; acce
 .immersive .toast { bottom: calc(24px + env(safe-area-inset-bottom)); }
 .flash .romaji { font-size: 38px; font-weight: 800; }
 .flash .play { width: 96px; height: 96px; } .flash .play.sm { width: 56px; height: 56px; }
+.play-row { display: flex; align-items: center; justify-content: center; gap: 12px; flex-wrap: wrap; }
+.play-row .play { margin: 0; }
+.slow-btn { min-height: 44px; padding: 0 15px; border-radius: 999px; background: var(--surface-2); color: var(--ink); font-weight: 750; font-variant-numeric: tabular-nums; }
+.rx-cue { font-size: 13px; font-weight: 650; color: var(--accent); background: var(--accent-soft); padding: 7px 12px; border-radius: 12px; }
+.rx-replies { width: 100%; text-align: left; background: var(--surface-2); border-radius: 16px; padding: 12px 14px; display: grid; gap: 8px; }
+.rx-reply { display: flex; flex-direction: column; gap: 2px; padding-top: 6px; border-top: 1px solid var(--line); }
+.rx-reply:first-of-type { padding-top: 0; border-top: 0; }
+.rx-reply b { font-size: 17px; color: var(--ink); }
+.rx-bail-peek { font-size: 14px; line-height: 1.45; color: var(--ink); background: var(--surface-2); padding: 10px 12px; border-radius: 14px; }
+.bailout-card { border: 1px solid var(--line); }
+.bailout-list { box-shadow: none; background: transparent; padding: 0; }
+.bailout-list li { padding-left: 0; padding-right: 0; }
 .session-top .progress { height: 14px; }
 .session-top .btn { width: 44px; height: 44px; padding: 0; border: 0; font-size: 20px; color: var(--muted); }
 .hint.yes, .hint.no { font-size: 17px; font-weight: 800; }
