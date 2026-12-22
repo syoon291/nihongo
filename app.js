@@ -5,7 +5,7 @@ import { setAccountHooks, accountsOn, accountProblem, accountHTML, handleAccount
 import { blank, normalize, validateBackup } from "./backup.js";
 import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
 import { PLACEMENT_QUESTIONS, EAR_COMFORT, buildPlacementChoices, scorePlacement, formatPlacementReport } from "./placement.js";
-import { BAILOUT_PHRASES, REFLEX_SCENARIOS, REFLEX_SETS, buildReflexQueue, buildBlindQueue } from "./reflex.js";
+import { RESTAURANT_STEPS, BAILOUT_PHRASES, REFLEX_SCENARIOS, REFLEX_SETS, buildReflexQueue, buildBlindQueue, wordSearchText, phraseMatcher } from "./reflex.js";
 
 const KEY = "nihongo.v1";
 const $view = document.getElementById("view");
@@ -687,7 +687,6 @@ function viewPractice() {
 
 // ------------------------------------------------------------------ WORD LIST (look anything up, hear it)
 const WORDS_1000 = "https://claude.ai/artifact/WSmEH7KhvmzMxCizxd5Xat"; // private: opens only for the owner's claude.ai account
-const plain = (s) => String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 function viewWords() {
   return `
   <button class="btn sm ghost" data-go="learn">← Practice</button>
@@ -696,21 +695,25 @@ function viewWords() {
   <label for="word-q" class="visually-hidden">Search</label>
   <input id="word-q" type="search" placeholder="Search romaji or English" autocomplete="off" autocapitalize="none" data-word-search>
   <p class="small muted" id="word-count" role="status">${items.size} phrases</p>
+  <button type="button" class="btn block" data-clear-words hidden>Clear search</button>
   ${batches.map((b) => `<section data-word-group><h3>${esc(b.title)}</h3><ul class="list">${b.items.map((it) => `
-    <li data-find="${esc(plain(`${it.romaji} ${it.english} ${it.words || ""}`))}"><button class="play sm" data-play="${it.id}" aria-label="Play ${esc(it.romaji)}">${PLAY}</button>
+    <li data-find="${esc(wordSearchText(`${it.romaji} ${it.english} ${it.words || ""}`))}"><button class="play sm" data-play="${it.id}" aria-label="Play ${esc(it.romaji)}">${PLAY}</button>
       <span class="t"><b>${esc(it.romaji)}</b><span>${esc(it.english)}</span>${it.words ? `<span class="words">${esc(it.words)}</span>` : ""}</span>${state.cards[it.id] ? `<span class="tag good">learned</span>` : ""}</li>`).join("")}</ul></section>`).join("")}
   <section class="card" style="margin-top:22px"><b>The 1,000 most spoken words</b><p class="small muted" style="margin:4px 0 12px">The owner's full study list, in order of use. It opens on claude.ai and needs the owner's sign-in.</p>
     <a class="btn block" href="${WORDS_1000}" target="_blank" rel="noopener noreferrer">Open the 1,000 list</a></section>`;
 }
 function filterWords(q) {
-  const want = plain(q.trim());
+  const matches = phraseMatcher(q);
   let n = 0;
   for (const g of $view.querySelectorAll("[data-word-group]")) {
     let any = false;
-    for (const li of g.querySelectorAll("li")) { const hit = li.dataset.find.includes(want); li.hidden = !hit; if (hit) { any = true; n++; } }
+    for (const li of g.querySelectorAll("li")) { const hit = matches(li.dataset.find); li.hidden = !hit; if (hit) { any = true; n++; } }
     g.hidden = !any;
   }
-  document.getElementById("word-count").textContent = `${n} phrase${n === 1 ? "" : "s"}`;
+  document.getElementById("word-count").textContent = n
+    ? `${n} phrase${n === 1 ? "" : "s"}`
+    : "No matches. Try just one word in romaji or English.";
+  $view.querySelector("[data-clear-words]").hidden = n > 0;
 }
 
 // ------------------------------------------------------------------ LEVEL TEST (placement check across b1-b23 + stretch)
@@ -1135,6 +1138,22 @@ function viewLife() {
     <button class="btn primary block" data-go="reflex">Drill Konbini &amp; Counter Reflex →</button>
   </section>
 
+  ${RESTAURANT_STEPS.every(step => items.has(step.id)) ? `
+  <details class="card restaurant">
+    <summary>At a restaurant · 4 lines</summary>
+    <p class="muted small">Ask, listen, then choose your next line. Tap to hear each one.</p>
+    <ol class="list bailout-list">
+      ${RESTAURANT_STEPS.map(({ id, cue }, index) => {
+        const phrase = items.get(id);
+        return `<li>
+          <button class="play sm" data-play="${esc(id)}" aria-label="Play ${esc(phrase.romaji)}">${PLAY}</button>
+          <span class="t"><span class="words">${index + 1} · ${esc(cue)}</span>
+            <b>${esc(phrase.romaji)}</b><span>${esc(phrase.english)}</span></span>
+        </li>`;
+      }).join("")}
+    </ol>
+  </details>` : ""}
+
   <h3>Word catcher</h3>
   <form class="card stack" data-catch>
     <div><label for="c-r">What you heard (romaji, best guess)</label><input id="c-r" type="text" name="romaji" required autocomplete="off" autocapitalize="none" placeholder="e.g. shōganai"></div>
@@ -1197,6 +1216,13 @@ $view.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
 
+  if ("clearWords" in d) {
+    const search = $view.querySelector("[data-word-search]");
+    search.value = "";
+    filterWords("");
+    search.focus();
+    return;
+  }
   if (d.account) return handleAccountAct(d.account);
   if (d.go) return go(d.go);
   if (d.play) return speak(itemOf(d.play));

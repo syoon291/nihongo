@@ -3,6 +3,16 @@
 // Blind Ear queue builder. Pure module (no DOM): tested in tests/reflex.test.mjs.
 import { shuffle } from "./daily.js";
 
+// Match remembered fragments across the phrase, translation and gloss, in any order.
+export function wordSearchText(text) {
+  return text.normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "");
+}
+
+export function phraseMatcher(query) {
+  const terms = wordSearchText(query).trim().split(/\s+/).filter(Boolean);
+  return searchable => terms.every(term => searchable.includes(term));
+}
+
 // 7 muscle-memory survival lines to get out of any off-script moment smoothly.
 // Kana lives in `ja` for audio only; visible Japanese stays romaji.
 export const BAILOUT_PHRASES = [
@@ -356,3 +366,11 @@ export function buildBlindQueue(items, cards = {}, source = "learned", { limit =
   }
   return shuffle(pool, rnd).slice(0, limit).map((it) => it.id);
 }
+
+// Practice an exchange, not another batch. Reuse the original progress and audio IDs.
+export const RESTAURANT_STEPS = [
+  { id: "b25-03", cue: "Start with a recommendation" },
+  { id: "b29-05", cue: "Point to the dish they suggest" },
+  { id: "b25-09", cue: "If there’s something you’d rather skip, point to it" },
+  { id: "b29-06", cue: "When the dish arrives" },
+];

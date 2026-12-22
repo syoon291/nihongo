@@ -4,6 +4,8 @@ owns:
   - daily.js
   - backup.js
   - placement.js
+  - reflex.js
+  - tests/reflex.test.mjs
   - content.json
   - tests/daily.test.mjs
   - tests/app.test.mjs
@@ -22,15 +24,15 @@ A running session is full-screen: `go()`/`render()` set `body.immersive` (header
 | Tab | What it does |
 |-----|--------------|
 | Today (`home`) | An illustrated hero (inline SVG scene, morning, day or night by the hour via `dayPart`) with the greeting and one line of encouragement, a progress ring toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it. Below: the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), and the next "You can ..." milestone with a progress bar and a collapsed list of those already reached. No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
-| Practice (`learn`) | Extra practice, never required. A hub of four mode tiles (Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
-| Real life (`life`) | Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
+| Practice (`learn`) | Extra practice, never required. A hub of mode tiles (Blind Ear, Konbini Reflex, Level test, Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
+| Real life (`life`) | Bailout lines, the [restaurant exchange](#restaurant-practice), Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
 
 Screens reached from the tabs:
 
 | Screen | What it does |
 |--------|--------------|
 | Settings (`settings`, header button) | The Settings & backup panel and the Account panel ([accounts.md](accounts.md)), with a back button to Today. The header button shows a dot, and its label becomes "Settings: the last sync failed", when `accountProblem()` (`account-view.js`) is true. An email sign-in link lands here |
-| Word list (`words`, from Practice) | Every phrase in the app grouped by batch, searchable (romaji, English and words note, accents ignored), each with a play button and a "learned" tag, plus a link to the owner's private claude.ai page with the full 1,000-word list, which opens only for the owner's sign-in |
+| Word list (`words`, from Practice) | Every phrase in the app grouped by batch, searchable across romaji, English and the words note. All space-separated terms must occur somewhere in the same item, in any order, ignoring case and accents. When nothing matches, Clear search restores the list and focuses the input. Each phrase has a play button; phrases in review have a "learned" tag. A separate link opens the full 1,000-word list on claude.ai with the owner's sign-in |
 | Daily session (`daily`, from Today) | The mixed session described below |
 | Review (`review`, from Practice) | Due cards in random order. Direction is a setting: *Hear → meaning* (audio first), *Meaning → say it* (English first, audio after reveal), or *Mix*. Grades Again / Hard / Good / Easy, each showing its next interval. Again puts the card back at the end of the session |
 | Shadowing (`speak`, from Practice) | Pick "my learned phrases" (up to 15, shuffled) or any speak batch. Each phrase plays, then a "your turn" bar runs for about 1.6x the phrase's spoken length, then the learner rates it Again / Close / Nailed it |
@@ -38,6 +40,12 @@ Screens reached from the tabs:
 | Level test (`test`, from Today or Practice) | 23-item diagnostic check across all 5 curriculum tiers (`b1`–`b23`) plus 2 real-conversation stretch prompts (15 ear checks with optional romaji hint/skip, 6 active speaking checks, 1 fast-speech listening stretch, 1 casual sentence builder, and a normal-speed ear check-in). Saves results to `state.tests` (synced to the account and included in backups) with a tier breakdown and one-tap Copy Results button without modifying review cards |
 
 The header's streak pill updates on every render.
+
+### Restaurant practice
+
+Real life → At a restaurant reuses four phrase IDs across batches 25 and 29. Each step plays the existing audio; no new review state is created. Older cached content missing one of the four IDs omits the sequence until refreshed.
+
+The order comes from `RESTAURANT_STEPS` in `reflex.js`: ask for a recommendation, check ingredients, optionally request an omission, then ask how to eat the dish. In contrast, Konbini Reflex plays a clerk's line and gives the learner a timed turn to respond.
 
 ## Daily session
 
@@ -89,7 +97,7 @@ SM-2 style, in `schedule()` (`daily.js`). Grades map to 1 (again), 3 (hard), 4 (
 
 ## Content
 
-`content.json` holds `batches` (21, 273 items), each `{ id, title, can, icon, list, items }`. `can` is the "You can ..." milestone line shown when the batch is solid. `icon` is the short glyph on the batch's lesson tile. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Batches b10 to b21 teach common spoken words inside short phrases. Each item is `{ id, romaji, english, ja, words? }`:
+`content.json` holds `batches` (30 batches, 376 items), each `{ id, title, can, icon, list, items }`. `can` is the "You can ..." milestone line shown when the batch is solid. `icon` is the short glyph on the batch's lesson tile. `list` is `speak` (phrases to say on demand) or `listen` (words to recognize). Batches b10 to b21 teach common spoken words inside short phrases. Each item is `{ id, romaji, english, ja, words? }`:
 
 - `romaji` and `english` are what the learner sees.
 - `ja` (kana) is never displayed. It is only what the voice reads, because text-to-speech cannot pronounce romaji correctly.
@@ -106,7 +114,7 @@ Romaji conventions in the content: vowels are always *a i u e o*; a doubled cons
 
 ## Audio
 
-`speak()` wraps `speechSynthesis` with `lang = ja-JP`. Voice choice: the one picked in Settings, else the first Japanese voice whose name suggests quality (premium, enhanced, Kyoko, O-ren, Google), else any Japanese voice. Speed comes from Settings (slow 0.7, natural 0.9, fast 1). iOS Safari sometimes never fires the end event, so each utterance also resolves after a timeout estimated from its length. Caught words have no `ja` and therefore no audio.
+`speak()` stops the previous sound and, in automatic voice mode, tries the supplied recording or `audio/<id>.mp3` for a library item. When playback fails or a learner has selected a device voice, `speakSynth()` uses `speechSynthesis` with `lang = ja-JP`. Voice choice: the one picked in Settings, else the first Japanese voice whose name suggests quality (premium, enhanced, Kyoko, O-ren, Google), else any Japanese voice. Speed comes from Settings (slow 0.7, natural 0.9, fast 1). iOS Safari sometimes never fires the end event, so each utterance also resolves after a timeout estimated from its length. Caught words have no `ja` and therefore no audio.
 
 On iPhone a better voice comes from Settings → Accessibility → Spoken Content → Voices → Japanese; the app's Settings panel says so when it finds no Japanese voice.
 

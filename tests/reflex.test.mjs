@@ -7,6 +7,15 @@ import { BAILOUT_PHRASES, REFLEX_SCENARIOS, REFLEX_SETS, buildReflexQueue, build
 const { batches } = JSON.parse(readFileSync("content.json", "utf8"));
 const items = batches.flatMap((b) => b.items.map((it) => ({ ...it, batch: b.id, list: b.list })));
 
+test("word list finds mixed fragments in any order without requiring macrons", async () => {
+  const { phraseMatcher, wordSearchText } = await import("../reflex.js");
+  const row = wordSearchText("Dō yatte How do you");
+  assert.ok(phraseMatcher("HOW   do")(row));
+  assert.ok(phraseMatcher("you   DŌ")(row));
+  assert.ok(phraseMatcher("  ")(row));
+  assert.ok(!phraseMatcher("how never")(row));
+});
+
 test("BAILOUT_PHRASES and REFLEX_SCENARIOS obey kana-only audio and romaji-only display rules", () => {
   const seen = new Set();
   for (const p of BAILOUT_PHRASES) {
@@ -50,4 +59,13 @@ test("buildBlindQueue supports learned, real-life, batch, and all pools without 
   const singleBatch = buildBlindQueue(withCatch, {}, "b24", { limit: 20 });
   assert.equal(singleBatch.length, 14);
   assert.ok(singleBatch.every((id) => id.startsWith("b24-")));
+});
+
+test("restaurant exchange uses playable phrases across batches without adding cards", async () => {
+  const { RESTAURANT_STEPS } = await import("../reflex.js");
+  assert.deepEqual(RESTAURANT_STEPS.map(step => step.id), ["b25-03", "b29-05", "b25-09", "b29-06"]);
+  for (const { id, cue } of RESTAURANT_STEPS) {
+    assert.ok(cue && items.find(it => it.id === id)?.romaji);
+    assert.ok(readFileSync("audio/" + id + ".mp3").length > 1000);
+  }
 });
