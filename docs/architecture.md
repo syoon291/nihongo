@@ -9,7 +9,7 @@ status: current
 
 ## Overview
 
-Nihongo Ears is a personal Japanese speaking and listening trainer: an installable, offline-capable web app (PWA) built for a phone. Everything the learner sees is romaji; audio comes from the browser's own Japanese text-to-speech voice. Phrases ship in a JSON file, and progress is kept in the browser on the device. Signing in (optional, invite only) also keeps it in the learner's account on the owner's shared backend, synced record by record ([accounts.md](accounts.md)). There is no build step: the repo is the website.
+Nihongo Ears is a personal Japanese speaking and listening trainer: an installable, offline-capable web app (PWA) built for a phone. Everything the learner sees is romaji; audio uses MP3 recordings with a Japanese text-to-speech fallback. Phrases ship in a JSON file, and progress is kept in the browser on the device. Signing in (optional, invite only) also keeps it in the learner's account on the owner's shared backend, synced record by record ([accounts.md](accounts.md)). There is no build step: the repo is the website.
 
 ## System Overview
 
@@ -18,13 +18,14 @@ Nihongo Ears is a personal Japanese speaking and listening trainer: an installab
 | Page shell | `index.html` | Header (streak pill, Settings button with its problem dot), the single `<main>` view the app renders into, the three-tab bottom bar (Today, Practice, Real life), PWA meta tags |
 | App logic | `app.js` | Loads phrases, keeps progress, drives the voice, renders every section. See [frontend.md](frontend.md) |
 | Daily rules | `daily.js`, `backup.js` | Pure modules (no DOM): spaced repetition, streak, the daily session builder, milestones and mission; progress defaults and backup validation. See [frontend.md](frontend.md#daily-session) |
-| Phrase content | `content.json` | Batches of phrases; the only file to edit to add material. See [frontend.md](frontend.md#content) |
+| Practice | `placement.js`, `reflex.js` | Level tests, Blind Ear, counter drills, bailout lines and [restaurant practice](frontend.md#restaurant-practice) |
+| Phrase content | `content.json`, `audio/` | Batches of phrases and their recordings. See [frontend.md](frontend.md#content) |
 | Accounts | `account.js`, `account-view.js`, `account-config.js` | Email-code sign-in and progress sync with the owner's Supabase project. See [accounts.md](accounts.md) |
 | Styles | `styles.css` | Color tokens (light + dark), layout, components. See [design-system.md](design-system.md) |
 | Offline + install | `sw.js`, `manifest.webmanifest`, `icons/` | Service worker caches the app for offline use; the manifest and icons make it installable. See [deployment.md](deployment.md) |
 | Repo checks | `scripts/check.mjs`, `tests/` | Fast sanity check (scripts parse, content well formed incl. every batch's icon, offline file list complete, account config and CSP rules) and unit tests (sync, daily rules, backup, service worker, contrast). Not published |
 
-How they relate: `index.html` loads `styles.css` and `app.js` (as a module, which imports `daily.js`, `backup.js` and the account modules). On start, `app.js` fetches `content.json`, reads saved progress from `localStorage`, renders the Today tab, and registers `sw.js` when served over https. Everything after that happens in the browser.
+How they relate: `index.html` loads `styles.css` and `app.js` (as a module, which imports `daily.js`, `backup.js`, the practice modules and the account modules). On start, `app.js` fetches `content.json`, reads saved progress from `localStorage`, renders the Today tab, and registers `sw.js` when served over https. Everything after that happens in the browser.
 
 ## Repository Layout
 
@@ -37,6 +38,9 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 ├── account.js             sign-in calls + progress sync (pure, unit-tested)
 ├── account-view.js        the Account panel and automatic syncs
 ├── account-config.js      backend address + publishable key
+├── placement.js           level tests
+├── reflex.js              listening and conversation drills
+├── audio/                 recorded phrases
 ├── content.json           phrase batches
 ├── styles.css             design tokens + components
 ├── sw.js                  service worker (offline cache)
@@ -52,7 +56,7 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 ## Tech Stack
 
 - Plain HTML, CSS and JavaScript (ES modules), no framework, no dependencies, no bundler.
-- Web Speech API (`speechSynthesis`) for Japanese audio.
+- HTML audio for recordings and the Web Speech API (`speechSynthesis`) for fallback.
 - `localStorage` for all user data; JSON export/import for backup.
 - Supabase (sign-in + Postgres, Tokyo) over plain `fetch` for the optional account sync; no SDK.
 - Service worker + web app manifest for offline use and "Add to Home Screen".
@@ -64,6 +68,8 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 |-----|-------|
 | [Accounts](accounts.md) | Sign-in, what syncs, the merge, erase / delete / sign out |
 | [Frontend](frontend.md) | Tabs and screens (Today hero, Practice hub, word list, Settings), the daily session, streak, state shape, content format, audio, spaced repetition, backup |
+| [Phone UI specification](DESIGN.md) | Palette, typography, motion and interaction constraints |
+| [worklog/](worklog/) | Release notes by PR |
 | [Design System](design-system.md) | Color tokens, type, components, voice of the copy |
 | [Local Development](local-dev.md) | Running it locally, checking changes, gotchas (exact commands: `.claude/test-manifest.json`) |
 | [Deployment](deployment.md) | GitHub Pages, the service worker cache, release behavior |
@@ -78,6 +84,6 @@ A single learner, on one device or several through an account: one daily session
 ## Limitations
 
 - Without signing in, progress never leaves the device unless the learner exports it; clearing site data or switching phones loses it without a backup.
-- Audio quality depends entirely on the voices the device has installed; there are no recorded native audio files.
+- Recordings are not part of the offline shell. Playback without a cached recording depends on the device voice.
 - Romaji hides pitch accent; the app relies on the learner copying the audio.
 - No automated UI tests; CI runs the fast check and the unit tests.
