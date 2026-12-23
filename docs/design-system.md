@@ -30,6 +30,7 @@ Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surface
 - **Card** (`.card`), with `.flash` for the big study card (romaji large, English under it, a hint line) and `.empty` for end-of-session and empty states.
 - **Buttons** (`.btn`): `.primary`, `.ghost`, `.sm`, `.block` (full width), `.big` (58px: Start, Next); `aria-pressed=true` gives any button the pressed look (the anchor picker). Grade rows (`.grades`) are an equal-width grid; `.grades.two` is the Missed it / Got it pair.
 - **Play button** (`.play`): the round audio control on study cards. Real life uses the small variant for each restaurant line, with the spoken phrase in its accessible name.
+- **Study sheet** (`dialog.study-sheet`): Notebook and Hands-free open from the bottom on phones and centre from 600px up. The sticky heading keeps Close in reach while the sheet scrolls. Notebook marks the source phrase with an accent rule (`.phrase-ref`), wraps word buttons onto new lines (`.word-picks`) and shows **Open only** as a pressed filter.
 - **Restaurant exchange** (`details.card.restaurant`): a summary at least 44px tall opens an ordered list. Each row pairs a muted, numbered cue with the romaji and English, so the learner can choose a response without starting a timed exercise.
 - **Answer choices** (`.choices`): a stacked grid of `.btn`s for listening practice; after a pick they are disabled, the right one marked `.right` (`--good`), a wrong pick `.wrong` (`--accent`), the rest dimmed.
 - **Lists** (`.list`, `.batch-btn`) with a trailing `.tag` (`.good` variant).

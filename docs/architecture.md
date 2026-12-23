@@ -19,6 +19,7 @@ Nihongo Ears is a personal Japanese speaking and listening trainer: an installab
 | App logic | `app.js` | Loads phrases, keeps progress, drives the voice, renders every section. See [frontend.md](frontend.md) |
 | Daily rules | `daily.js`, `backup.js` | Pure modules (no DOM): spaced repetition, streak, the daily session builder, milestones and mission; progress defaults and backup validation. See [frontend.md](frontend.md#daily-session) |
 | Practice | `placement.js`, `reflex.js` | Level tests, Blind Ear, counter drills, bailout lines and [restaurant practice](frontend.md#restaurant-practice) |
+| Study tools | `notebook.js`, `walk.js` | [Device-only notebook, lesson lookup and hands-free playback](frontend.md#notebook-and-hands-free) |
 | Phrase content | `content.json`, `audio/` | Batches of phrases and their recordings. See [frontend.md](frontend.md#content) |
 | Accounts | `account.js`, `account-view.js`, `account-config.js` | Email-code sign-in and progress sync with the owner's Supabase project. See [accounts.md](accounts.md) |
 | Styles | `styles.css` | Color tokens (light + dark), layout, components. See [design-system.md](design-system.md) |
@@ -39,6 +40,8 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 ├── account-view.js        the Account panel and automatic syncs
 ├── account-config.js      backend address + publishable key
 ├── placement.js           level tests
+├── notebook.js            local questions, notes and tutor replies
+├── walk.js                hands-free lesson playback
 ├── reflex.js              listening and conversation drills
 ├── audio/                 recorded phrases
 ├── content.json           phrase batches
@@ -57,7 +60,7 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 
 - Plain HTML, CSS and JavaScript (ES modules), no framework, no dependencies, no bundler.
 - HTML audio for recordings and the Web Speech API (`speechSynthesis`) for fallback.
-- `localStorage` for all user data; JSON export/import for backup.
+- `localStorage` for all user data; JSON export/import for progress only.
 - Supabase (sign-in + Postgres, Tokyo) over plain `fetch` for the optional account sync; no SDK.
 - Service worker + web app manifest for offline use and "Add to Home Screen".
 - GitHub Pages for hosting.
@@ -84,6 +87,6 @@ A single learner, on one device or several through an account: one daily session
 ## Limitations
 
 - Without signing in, progress never leaves the device unless the learner exports it; clearing site data or switching phones loses it without a backup.
-- Recordings are not part of the offline shell. Playback without a cached recording depends on the device voice.
+- Recordings are not part of the offline shell. Without a cached recording, ordinary practice can use the device voice; Hands-free needs a connection.
 - Romaji hides pitch accent; the app relies on the learner copying the audio.
 - No automated UI tests; CI runs the fast check and the unit tests.

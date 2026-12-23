@@ -2,6 +2,8 @@
 // Progress lives in this browser (localStorage). Signing in to an account
 // (account-view.js) also keeps a copy there, synced record by record.
 import { setAccountHooks, accountsOn, accountProblem, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
+import { openWalk } from "./walk.js";
+import { openNotebook } from "./notebook.js";
 import { blank, normalize, validateBackup } from "./backup.js";
 import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
 import { PLACEMENT_QUESTIONS, EAR_COMFORT, buildPlacementChoices, scorePlacement, formatPlacementReport } from "./placement.js";
@@ -184,6 +186,7 @@ function toast(msg) {
   announce(msg);
 }
 // The common words inside a phrase, under its meaning.
+const askHTML = it => `<button class="btn sm ask-phrase" data-book="${esc(it.id)}" aria-label="Ask about ${esc(it.romaji)}">Ask / note</button>`;
 const wordsHTML = (it) => (it.words ? `<div class="words">${esc(it.words)}</div>` : "");
 function batchProgress(b) {
   const n = b.items.filter((it) => state.cards[it.id]).length;
@@ -281,6 +284,7 @@ function viewHome() {
     </div>
   </section>
   <div class="stack">
+    <button class="btn block" data-book="">Notebook · Questions &amp; notes</button>
     ${levelTestCardHTML()}
     ${missionHTML()}
     ${weekHTML(st, days)}
@@ -385,7 +389,7 @@ function settingsHTML() {
         <button class="btn sm" data-export>Export backup</button>
         <label class="btn sm" style="margin:0">Import backup<input type="file" accept="application/json" data-import hidden></label>
         <span class="spacer"></span>
-        <button class="btn sm ghost" data-reset style="color:var(--accent)">Reset all</button>
+        <button class="btn sm ghost" data-reset style="color:var(--accent)">Reset progress</button>
       </div>
       <p class="small muted" style="margin:0">Progress is saved on this device${accountsOn() ? ", and in your account when you sign in (below)" : ""}. Export now and then to keep a copy.</p>
     </div>
@@ -431,7 +435,7 @@ function viewDaily() {
   s.enter = false;
   const play = it.ja ? playControlsHTML(it.id) : "";
   const top = `<div class="row session-top"><button class="btn sm ghost" data-go="home" aria-label="Stop for now">✕</button><div class="progress" style="flex:1" role="progressbar" aria-label="Session progress" aria-valuemin="0" aria-valuemax="${s.steps.length}" aria-valuenow="${s.i}"><i style="width:${(s.i / s.steps.length) * 100}%"></i></div></div>`;
-  const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}`;
+  const both = `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}${askHTML(it)}`;
   if (step.kind === "new") return `${top}
   <div class="card flash${enter}"><span class="tag good new-tag">new</span>${play}${both}<div class="hint">Listen, then say it out loud twice.</div></div>
   <div class="stack actions"><button class="btn primary block big" data-daily-new="4">I said it</button><button class="btn block ghost" data-daily-new="5">I already know this one</button></div>`;
@@ -439,7 +443,7 @@ function viewDaily() {
     s.choices ||= choicesFor(it, allItems()); // the first screen is drawn before openStep picks them
     const answered = s.picked !== null, right = s.picked === step.id;
     return `${top}
-  <div class="card flash${enter}">${play}${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}${answered ? wordsHTML(it) : ""}
+  <div class="card flash${enter}">${play}${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}${answered ? wordsHTML(it) + askHTML(it) : ""}
     <div class="hint${answered ? (right ? " yes" : " no") : ""}">${answered ? (right ? "Right!" : "Not quite. It comes back at the end.") : s.noAudio ? "No Japanese voice here, so read it. What does it mean?" : "What does it mean?"}</div></div>
   <div class="choices" role="group" aria-label="Meanings">${s.choices.filter((cid) => itemOf(cid)).map((cid) => `<button class="btn block ${!answered ? "" : cid === step.id ? "right" : cid === s.picked ? "wrong" : ""}" data-daily-pick="${cid}" ${answered ? "disabled" : ""}>${esc(itemOf(cid).english)}</button>`).join("")}</div>
   ${answered ? `<div class="actions"><button class="btn primary block big" data-daily-next>Next</button></div>` : ""}`;
@@ -474,6 +478,8 @@ function viewLearn() {
   <h2>Practice</h2>
   <p class="sub">Extra practice, whenever you want it.</p>
   <div class="modes">
+    ${modeHTML("words", "Notebook", "Questions & notes", 'data-book=""')}
+    ${modeHTML("listen", "Hands-free", "Listen & repeat", "data-walk")}
     ${modeHTML("blind", "Blind Ear", "No choices · decode", `data-go="blind"`)}
     ${modeHTML("reflex", "Konbini Reflex", `${REFLEX_SCENARIOS.length} real counters`, `data-go="reflex"`)}
     ${modeHTML("review", "Review", due ? `${due} due` : "All caught up", `data-go="review"`)}
@@ -524,7 +530,7 @@ function viewLearnCard() {
   <div class="card flash" style="margin-top:10px">
     <button class="play" data-play="${it.id}" aria-label="Play audio">${PLAY}</button>
     <div class="romaji">${esc(it.romaji)}</div>
-    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}
+    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}${askHTML(it)}
     <div class="hint">Say it out loud twice after the audio.</div>
   </div>
   <div class="stack" style="margin-top:12px">
@@ -557,7 +563,7 @@ function viewReview() {
     : `<div class="english" style="font-size:24px;color:var(--ink)">${esc(it.english)}</div><div class="hint">Say it in Japanese, out loud.</div>`;
   const back = `
     <div class="romaji">${esc(it.romaji)}</div>
-    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}
+    <div class="english">${esc(it.english)}</div>${wordsHTML(it)}${askHTML(it)}
     ${it.ja ? `<button class="play sm" style="margin:6px auto 0" data-play="${id}" aria-label="Play audio">${PLAY}</button>` : `<div class="hint">No audio for your own words</div>`}`;
   const c = state.cards[id];
   const preview = (g) => { const n = schedule(c, g); return g < 3 ? "again" : n.interval === 1 ? "1 day" : `${n.interval} days`; };
@@ -604,6 +610,7 @@ function viewSpeak() {
   <div class="card flash" style="margin-top:10px">
     <div class="romaji">${esc(it.romaji)}</div>
     <div class="english">${esc(it.english)}</div>
+    ${phase === "rate" ? askHTML(it) : ""}
     <div class="status" style="color:${phase === "turn" ? "var(--good)" : "var(--muted)"}">${statusText}</div>
     <div class="turn ${phase === "turn" ? "run" : ""}" style="--dur:${session.dur}ms"><i style="${phase === "rate" ? "transform:scaleX(1)" : ""}"></i></div>
   </div>
@@ -673,6 +680,7 @@ function viewPractice() {
   <div class="card flash" style="margin-top:10px">
     ${playControlsHTML(id)}
     ${answered || s.noAudio ? `<div class="romaji">${esc(it.romaji)}</div>` : ""}
+    ${answered ? askHTML(it) : ""}
     <div class="hint">${answered ? (picked === id ? "Right." : "Not quite: listen once more.") : s.noAudio ? "No Japanese voice here, so read it instead. What does it mean?" : "What does it mean?"}</div>
   </div>
   <div class="choices" role="group" aria-label="Meanings">
@@ -698,7 +706,7 @@ function viewWords() {
   <button type="button" class="btn block" data-clear-words hidden>Clear search</button>
   ${batches.map((b) => `<section data-word-group><h3>${esc(b.title)}</h3><ul class="list">${b.items.map((it) => `
     <li data-find="${esc(wordSearchText(`${it.romaji} ${it.english} ${it.words || ""}`))}"><button class="play sm" data-play="${it.id}" aria-label="Play ${esc(it.romaji)}">${PLAY}</button>
-      <span class="t"><b>${esc(it.romaji)}</b><span>${esc(it.english)}</span>${it.words ? `<span class="words">${esc(it.words)}</span>` : ""}</span>${state.cards[it.id] ? `<span class="tag good">learned</span>` : ""}</li>`).join("")}</ul></section>`).join("")}
+      <span class="t"><b>${esc(it.romaji)}</b><span>${esc(it.english)}</span>${it.words ? `<span class="words">${esc(it.words)}</span>` : ""}${askHTML(it)}</span>${state.cards[it.id] ? `<span class="tag good">learned</span>` : ""}</li>`).join("")}</ul></section>`).join("")}
   <section class="card" style="margin-top:22px"><b>The 1,000 most spoken words</b><p class="small muted" style="margin:4px 0 12px">The owner's full study list, in order of use. It opens on claude.ai and needs the owner's sign-in.</p>
     <a class="btn block" href="${WORDS_1000}" target="_blank" rel="noopener noreferrer">Open the 1,000 list</a></section>`;
 }
@@ -859,7 +867,7 @@ function viewTestRun(s) {
         <button class="btn sm slow-btn" data-play-test-slow aria-label="Play slowly at 0.7x speed">0.7× Slow</button>
       </div>
       ${answered || s.usedHint || s.noAudio ? `<div class="romaji${q.kind === "stretch-ear" ? " pt-long" : ""}">${esc(it.romaji)}</div>` : `<button class="btn sm ghost" style="margin:0 auto" data-test-hint>Show romaji hint</button>`}
-      ${answered && it.words ? wordsHTML(it) : ""}
+      ${answered ? wordsHTML(it) + (items.has(it.id) ? askHTML(it) : "") : ""}
       <div class="hint${answered ? (isRight ? " yes" : " no") : ""}">${answered ? (isRight ? "Got it!" : isSkip ? "Skipped — good to know." : "Not quite — listen once more.") : s.noAudio ? "Audio unavailable — read the romaji. What does it mean?" : "Listen and pick the meaning."}</div>
     </div>
     <div class="choices" role="group" aria-label="Meanings">
@@ -878,7 +886,7 @@ function viewTestRun(s) {
     <div class="card flash${enter}">
       <span class="tag new-tag">${esc(partLabel)}</span>
       ${s.revealed
-        ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}<button class="play sm" style="margin:6px auto 0" data-play-test aria-label="Play audio">${PLAY}</button>`
+        ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}${askHTML(it)}<button class="play sm" style="margin:6px auto 0" data-play-test aria-label="Play audio">${PLAY}</button>`
         : `<div class="say-front">${esc(it.english)}</div><div class="hint">Say it in Japanese out loud, then check.</div>`}
     </div>
     <div class="actions">
@@ -1024,7 +1032,7 @@ function viewBlind() {
   <div class="card flash${enter}">
     <span class="tag new-tag">No choices · Blind Ear</span>
     ${s.revealed
-      ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}${playControlsHTML(it.id, { small: true })}`
+      ? `<div class="romaji">${esc(it.romaji)}</div><div class="english">${esc(it.english)}</div>${wordsHTML(it)}${askHTML(it)}${playControlsHTML(it.id, { small: true })}`
       : `${playControlsHTML(it.id)}<div class="hint">${s.usedSlow ? "Now hit Play at normal speed — does it click?" : "Say or think what it means out loud before checking. Tap 0.7× Slow if it's a blur."}</div>`}
   </div>
   <div class="actions">
@@ -1216,6 +1224,14 @@ $view.addEventListener("click", (e) => {
   if (!t) return;
   const d = t.dataset;
 
+  if ("walk" in d) {
+    stopAudio();
+    return openWalk(batches, esc, context => openNotebook({ context, items: [...items.values()], esc, uid }));
+  }
+  if ("book" in d) {
+    clearTimeout(dailyTimer); // Keep an answered listening card until Next.
+    return openNotebook({ context: itemOf(d.book), items: [...items.values()], esc, uid });
+  }
   if ("clearWords" in d) {
     const search = $view.querySelector("[data-word-search]");
     search.value = "";
@@ -1391,7 +1407,7 @@ $view.addEventListener("click", (e) => {
   if ("testVoice" in d) { speak({ id: "b23-01", audio: "audio/b23-01.mp3", ja: "おつかれさまです。" }).then((ok) => { if (!ok) toast("No Japanese voice played. See the tip above."); }); return; }
   if ("export" in d) return exportBackup();
   if ("reset" in d) {
-    if (!confirm(`Erase all progress on this device? Export a backup first if you want to keep it.${resetNote()}`)) return;
+    if (!confirm(`Erase all progress on this device? Export a backup first to keep your progress. Your notebook will stay in this browser.${resetNote()}`)) return;
     state = blank(); indexCatches(); save(); go("home"); toast("Reset."); return;
   }
 });

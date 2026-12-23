@@ -1,3 +1,10 @@
+---
+owns:
+  - styles.css
+  - index.html
+status: current
+---
+
 # Nihongo Ears — Design System (`DESIGN.md`)
 
 Apple-native, audio-first, zero-dependency phone PWA design contract (`390×844` primary, `320×568` floor). Preserves Nihongo Ears' warm washi-paper and vermilion-torii palette, SF Pro Rounded friendliness, time-of-day Mt. Fuji hero, and distraction-free full-screen study sessions.

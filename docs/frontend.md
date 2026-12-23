@@ -5,6 +5,9 @@ owns:
   - backup.js
   - placement.js
   - reflex.js
+  - notebook.js
+  - walk.js
+  - tests/notebook.test.mjs
   - tests/reflex.test.mjs
   - content.json
   - tests/daily.test.mjs
@@ -15,7 +18,7 @@ status: current
 
 # Frontend
 
-The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice, the word list) keep that tab lit (`TAB_OF`). Settings is its own screen, opened from the header button.
+The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice, the word list) keep that tab lit. Settings is its own screen, opened from the header button.
 
 A running session is full-screen: `go()`/`render()` set `body.immersive` (header and tabs hidden) for the daily session and for a batch lesson, Shadowing or listening practice once its queue is running. Only screens with their own exit are immersive, so full Review keeps its tabs. After every `go()` except the first load, focus moves to `main`. A redraw of the same screen (a sync landing, a logged use) keeps open panels, typed text, checkbox state and focus in the Account panel and the word search.
 
@@ -24,7 +27,7 @@ A running session is full-screen: `go()`/`render()` set `body.immersive` (header
 | Tab | What it does |
 |-----|--------------|
 | Today (`home`) | An illustrated hero (inline SVG scene, morning, day or night by the hour via `dayPart`) with the greeting and one line of encouragement, a progress ring toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it. Below: the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), and the next "You can ..." milestone with a progress bar and a collapsed list of those already reached. No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
-| Practice (`learn`) | Extra practice, never required. A hub of mode tiles (Blind Ear, Konbini Reflex, Level test, Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
+| Practice (`learn`) | Extra practice, never required. A hub of mode tiles ([Notebook and Hands-free](#notebook-and-hands-free), Blind Ear, Konbini Reflex, Level test, Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
 | Real life (`life`) | Bailout lines, the [restaurant exchange](#restaurant-practice), Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
 
 Screens reached from the tabs:
@@ -41,17 +44,27 @@ Screens reached from the tabs:
 
 The header's streak pill updates on every render.
 
+### Notebook and Hands-free
+
+Open Notebook from Today or Practice, or use **Ask / note** on a phrase to attach its romaji and English. Tap a word to ask its meaning, or to insert it into a draft. `notebook.js` looks up answers offline: the current phrase’s `words` definitions take priority, followed by phrase matches in romaji or English. Definitions from other lessons are labeled separately.
+
+Unmatched questions stay open. Use **Open only** to find them without scrolling through notes and answered lookups. Answer one by hand, or copy only the questions displayed in the notebook that are still open (IDs, text and phrase context, not notes) to a tutor and paste back a JSON object mapping IDs to answers. Only matching open questions receive answers. The app makes no tutor request.
+
+Everyone using this site in the same browser profile shares one notebook, stored under `nihongo.notebook.v1`, outside account sync and progress backups. Resetting progress leaves them in place. Delete individual entries in Notebook; clearing site data loses the notebook.
+
+Practice → Hands-free (`walk.js`) plays a lesson’s recordings in order with a pause to repeat each line. Keep the screen open and choose headphones or glasses through the phone’s audio output. Ask / note pauses playback. Unavailable recordings pause the lesson for retry rather than switching to speech synthesis. Listening here does not grade cards or change progress.
+
 ### Restaurant practice
 
 Real life → At a restaurant reuses four phrase IDs across batches 25 and 29. Each step plays the existing audio; no new review state is created. Older cached content missing one of the four IDs omits the sequence until refreshed.
 
-The order comes from `RESTAURANT_STEPS` in `reflex.js`: ask for a recommendation, check ingredients, optionally request an omission, then ask how to eat the dish. In contrast, Konbini Reflex plays a clerk's line and gives the learner a timed turn to respond.
+The order comes from the restaurant sequence in `reflex.js`: ask for a recommendation, check ingredients, optionally request an omission, then ask how to eat the dish. In contrast, Konbini Reflex plays a clerk's line and gives the learner a timed turn to respond.
 
 ## Daily session
 
 One **Start** on Today builds the whole day's practice (`startDaily` in `app.js`, `buildSession` in `daily.js`) as a queue of steps, each a `new`, `hear` or `say` card:
 
-- **Reviews**: at most `MAX_REVIEWS` (10) due cards, oldest due first, shuffled. A card with audio that has not passed yet (or any `listen` word) is asked by ear with four meanings to pick from (`choicesFor`: same batch first, then same list); a passed phrase is said out loud from its English, revealed with Check, then marked Got it / Missed it. A caught word has no audio, so it is always the say kind.
+- **Reviews**: at most 10 due cards, oldest due first, shuffled. A card with audio that has not passed yet (or any `listen` word) is asked by ear with four meanings to pick from (`choicesFor`: same batch first, then same list); a passed phrase is said out loud from its English, revealed with Check, then marked Got it / Missed it. A caught word has no audio, so it is always the say kind.
 - **New cards**: up to 4 (`newAllowance`), capped by what is left of Settings' new-per-day, 2 when more than 10 are due and 0 when more than 20. Never from caught words. Each shows its audio and romaji and is added to review on "I said it" (or as already known with "I already know this one", which grades it Easy and drops its later recall). A new card is placed every third step starting at the third and asked again by ear four steps after it.
 - **Extras**: if the queue is under the goal of `GOAL` (8), it is filled with cards that are not due (`extra`). They count as `practiced` activity and never touch the review schedule.
 - **Misses** go back once at the end of the session. Reviews and new cards write the card with `schedule()` and count `reviews` / `learned`.
@@ -60,7 +73,7 @@ A right ear answer moves on by itself after 1.6 s; a wrong one replays the word 
 
 ### Streak
 
-`streakInfo` in `daily.js`, computed from activity alone (this device's plus `others`, via `activeOn`), so every device agrees and nothing extra is synced. Any one card or logged use keeps the day. One missed day in each run of `REST_EVERY` (7) days is a free rest day: it neither adds to the streak nor ends it; two misses in a row, or a second within the week, end it. Today still pending does not break the streak. A day with at least `GOAL` cards (reviews, learned, spoken, practiced) is a full day.
+`streakInfo` in `daily.js`, computed from activity alone (this device's plus `others`, via `activeOn`), so every device agrees and nothing extra is synced. Any one card or logged use keeps the day. One missed day in each run of 7 days is a free rest day: it neither adds to the streak nor ends it; two misses in a row, or a second within the week, end it. Today still pending does not break the streak. A day with at least `GOAL` cards (reviews, learned, spoken, practiced) is a full day.
 
 ### Milestones and mission
 
@@ -120,7 +133,7 @@ On iPhone a better voice comes from Settings → Accessibility → Spoken Conten
 
 ## Backup
 
-Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (`validateBackup` in `backup.js` checks `app` is `nihongo-ears` and the stores have the right shape), confirms, and replaces this device's progress. Reset erases everything on this device after a confirm (a signed-in device's account keeps its copy).
+Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (`validateBackup` in `backup.js` checks `app` is `nihongo-ears` and the stores have the right shape), confirms, and replaces this device's progress. Reset erases progress on this device after a confirm (a signed-in device's account keeps its copy).
 
 ## API integration
 
