@@ -10,6 +10,8 @@
       "testCommand": "node scripts/check.mjs",
       "inputs": [
         "app.js",
+        "notebook.js",
+        "walk.js",
         "backup.js",
         "daily.js",
         "account.js",
@@ -35,6 +37,8 @@
       "testCommand": "node --test tests/*.test.mjs",
       "inputs": [
         "account.js",
+        "notebook.js",
+        "walk.js",
         "backup.js",
         "daily.js",
         "scripts/account-rules.mjs",

@@ -36,7 +36,7 @@ The session (`{ accessToken, refreshToken, expiresAt, user: { id, email } }`) li
 | `tests` | test id (`{ id, version, day, at, earComfort, goalNote, level, scores, answers }`) | `test.at` |
 | `used` | `entry.key` | `entry.at` |
 | `activity` | `<device id>/<day>` | `day.at` |
-| `settings` | `settings` | `settingsAt` (new per day, direction, speed; never the voice or the practice anchor, which are per device: `SYNCED_SETTINGS` in `account.js`) |
+| `settings` | `settings` | `settingsAt` (new per day, direction, speed; never the voice or the practice anchor, which are per device; see the settings allowlist in `account.js`) |
 
 Every record carries `at`, the device time in ms of its last change; progress from before accounts has none and counts as the oldest edit, except that a card from before accounts keeps its copy when it holds more reviewing (reps plus lapses) than the other one, and then takes a time just after it. A use logged before accounts gets a `key` on load, built from the entry (`l-<day>-<id>-<index>`), so a reload or a second import gives the same key; `load` writes it back once. A delete (a caught word and its card) is kept in `deleted` and travels as a tombstone row.
 
@@ -57,7 +57,7 @@ Activity is counted **per device**: the device id lives under `nihongo.device` (
 
 - **Sign out** first sends the latest progress up (on a linked device), tells the sign-in service (best effort), forgets the session, then offers to erase this phone's progress, saying whether the account has everything.
 - **Delete my account…** confirms, calls the backend's `delete_my_account()` (public schema), which removes the person and every row they own in every app, then offers to erase this phone. The device stays linked to the deleted account's id, so kept progress can never sync to whoever signs in next.
-- **Reset all** (Settings) erases this phone only; when linked it says the account keeps its copy and it comes back on the next sync.
+- **Reset progress** (Settings) clears progress on this phone but keeps the notebook; when linked it says the account keeps its copy and it comes back on the next sync.
 - **Export** is the existing Export backup.
 
 ## Not collected

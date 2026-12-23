@@ -8,7 +8,7 @@ import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
 // The app's modules load as ES modules; sw.js is a classic service worker script.
-const MODULES = ["app.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js"];
+const MODULES = ["app.js", "notebook.js", "walk.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js"];
 for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["sw.js", []]]) {
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }

@@ -13,7 +13,7 @@ GitHub Pages, published by the `Pages` GitHub Actions workflow (`.github/workflo
 
 ## Build
 
-No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), runs the unit tests, copies the app shell, lesson data, modules (including `placement.js` and `reflex.js`), icons and `audio/` into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
+No compile step. The workflow's build job runs the fast check (`node scripts/check.mjs`), runs the unit tests, copies the app shell, lesson data, modules (including `notebook.js` and `walk.js`), icons and `audio/` into `_site/` and uploads it; docs, scripts and repo tooling are not published. A merge to `main` is the release: the deploy job publishes that artifact and the site updates within a minute or two. A manual run (`workflow_dispatch`) redeploys main.
 
 A new file the app loads must be added to that copy step. The fast check fails when a file `sw.js` precaches is missing from it, and when a module imports a file `sw.js` does not precache.
 
@@ -23,7 +23,7 @@ The service worker (`sw.js`) caches the app shell on install and then serves eve
 
 - An installed app picks up new code and phrases the next time it opens online; no cache-name bump is needed for ordinary changes.
 - Offline, only navigations fall back to `index.html`. A missing MP3 fails as a resource so the app can try the [device voice](frontend.md#audio). Pages publishes the restaurant recordings alongside the rest of `audio/`; recordings are **not** precached with the shell. Only previously fetched 200 responses can be replayed from cache.
-- Changing the cache name (`CACHE` in `sw.js`) makes the next activation delete every older cache. The restaurant update uses a fresh cache; reconnect to load uncached recordings.
+- Changing the cache name (`CACHE` in `sw.js`) makes the next activation delete every older cache. The Notebook and Hands-free update precaches both modules in `nihongo-v14`. The glossary uses cached lesson data, but [Hands-free](frontend.md#notebook-and-hands-free) needs a connection for uncached recordings.
 
 `content.json` is also fetched with `no-cache` by the app itself, so phrase changes are never held back by the HTTP cache.
 
