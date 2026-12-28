@@ -123,7 +123,7 @@ Word choice for the common-word batches was informed by NINJAL's CEJC word-frequ
 
 Romaji conventions in the content: vowels are always *a i u e o*; a doubled consonant (*chotto*, *matte*) is a short pause; a macron (*ō*, *ū*) is a long vowel.
 
-`content.json` is fetched with `no-cache` on every start, so a content change reaches learners on their next open while online.
+`app.js` fetches `content.json` with `no-cache` on every start so learners get updated phrases when they open the app online. If the request fails or times out, the [service worker](deployment.md#how-updates-reach-learners) can supply the lesson data from the current Nihongo Ears cache.
 
 ## Audio
 

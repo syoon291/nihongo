@@ -37,7 +37,7 @@ There are no UI tests. A change to what a section shows needs a look in a browse
 
 ## Gotchas
 
-- **The service worker never runs locally.** It registers only over https, so offline behavior and caching can be checked only on the live site.
+- **The app registers its service worker only over HTTPS.** The default HTTP dev server skips registration. `tests/service-worker.test.mjs` runs the worker with synthetic caches on one shared origin to check cleanup, request scope, network writes and offline fallback. Use HTTPS to verify registration and offline reloads in a browser.
 - **Never rename or reuse an item id in `content.json`.** Progress is keyed by id; a renamed id orphans every learner's history for that card.
 - **New files the app needs offline go in the `SHELL` list in `sw.js`** and the site copy step in the Pages workflow. The fast check flags entries that point at missing files and modules imported but not precached; other files left out (an image, say) are not caught.
 - **Never sign in to the real backend from a test.** A browser check of the Account panel mocks the project's origin (the manifest's `notes` list the calls). The panel is on the Settings screen (header button).
