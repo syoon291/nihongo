@@ -1,6 +1,7 @@
 ---
 owns:
   - sw.js
+  - tests/service-worker.test.mjs
   - .github/**
 status: current
 ---
@@ -19,13 +20,13 @@ A new file the app loads must be added to that copy step. The fast check fails w
 
 ## How updates reach learners
 
-The service worker (`sw.js`) caches the app shell on install and then serves every same-origin GET **network first** (revalidated with `no-cache`, so Pages' max-age never serves stale code), caching only 200 responses and falling back to the cache when offline or when the network takes longer than 2.5 s. So:
+An installed app picks up new code and [phrases](frontend.md#content) the next time it opens online. Ordinary changes need no cache version bump. The service worker (`sw.js`) precaches the shell on install and handles only GET requests within its registration scope. It tries the network first, revalidates with `no-cache` and saves only 200 responses.
 
-- An installed app picks up new code and phrases the next time it opens online; no cache-name bump is needed for ordinary changes.
-- Offline, only navigations fall back to `index.html`. A missing MP3 fails as a resource so the app can try the [device voice](frontend.md#audio). Pages publishes the restaurant recordings alongside the rest of `audio/`; recordings are **not** precached with the shell. Only previously fetched 200 responses can be replayed from cache.
-- Changing the cache name (`CACHE` in `sw.js`) makes the next activation delete every older cache. The Notebook and Hands-free update precaches both modules in `nihongo-v14`. The glossary uses cached lesson data, but [Hands-free](frontend.md#notebook-and-hands-free) needs a connection for uncached recordings.
+GitHub Pages projects on the same origin share CacheStorage. This worker reads and writes only `nihongo-v15`. On activation it deletes only earlier numbered `nihongo-vN` shells. It leaves newer versions, similarly named caches and other apps’ files alone.
 
-`content.json` is also fetched with `no-cache` by the app itself, so phrase changes are never held back by the HTTP cache.
+If the network fails or takes longer than 2.5 seconds, the worker looks up the requested URL in its own cache, ignoring the query string. Only a navigation miss can fall back to that cache’s `index.html`.
+
+Recordings ship in `audio/` outside the precached shell. After a version bump, a recording cached only in the previous version needs another online fetch before it can play offline. Ordinary practice can try the [device voice](frontend.md#audio) when a recording is missing. The glossary uses cached lesson data, while [Hands-free](frontend.md#notebook-and-hands-free) needs a connection for uncached recordings.
 
 Learner progress is in each device's `localStorage` and is untouched by deploys. A change to the saved state's shape must keep reading older saves (the loader merges saved state over defaults).
 

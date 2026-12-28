@@ -1,6 +1,7 @@
 // Offline support: the app shell is cached on install; content.json is
 // refreshed from the network when online and served from cache when not.
-const CACHE = "nihongo-v14";
+const CACHE_VERSION = 15;
+const CACHE = `nihongo-v${CACHE_VERSION}`;
 const FETCH_TIMEOUT_MS = 2500;
 const SHELL = ["./", "index.html", "styles.css", "app.js", "notebook.js", "walk.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js", "content.json", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
 
@@ -10,15 +11,23 @@ self.addEventListener("install", (e) => {
   );
 });
 
+// All apps on this Pages origin share CacheStorage. A newer worker may also
+// have installed its shell by the time this one activates.
+function isOlderShell(name) {
+  const match = /^nihongo-v([1-9]\d*)$/.exec(name);
+  return match && Number(match[1]) < CACHE_VERSION;
+}
+
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter(isOlderShell).map((key) => caches.delete(key))))
+      .then(() => self.clients.claim())
   );
 });
 
 self.addEventListener("fetch", (e) => {
-  const url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (e.request.method !== "GET" || !e.request.url.startsWith(self.registration.scope)) return;
   // Network first (fresh code and phrases when online), with a short timeout
   // falling back to cache on slow or offline connections.
   const controller = new AbortController();
@@ -34,9 +43,12 @@ self.addEventListener("fetch", (e) => {
         }
         return res;
       })
-      .catch(() => {
+      .catch(async () => {
         clearTimeout(timer);
-        return caches.match(e.request, { ignoreSearch: true }).then((hit) => hit || (e.request.mode === "navigate" ? caches.match("index.html").then((p) => p || Response.error()) : Response.error()));
+        const hit = await caches.match(e.request, { cacheName: CACHE, ignoreSearch: true });
+        if (hit) return hit;
+        if (e.request.mode !== "navigate") return Response.error();
+        return (await caches.match("index.html", { cacheName: CACHE })) || Response.error();
       })
   );
 });
