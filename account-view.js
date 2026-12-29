@@ -14,10 +14,28 @@ const AUTO_EVERY_MS = 15 * 60 * 1000;
 // hooks from app.js: the progress object, replacing it (saved and redrawn),
 // this device's id, a blank progress object, and a redraw.
 let hooks = { getState: () => ({}), setState: () => {}, deviceId: () => "", blank: () => ({}), render: () => {} };
-export function setAccountHooks(h) { hooks = { ...hooks, ...h }; }
+let tabOwner = null;
+let tabEra = null;
+let tabUser = null;
+const reloadMessage = "Another tab changed accounts or updated this phone's progress. Reload this tab before continuing.";
+const tabMatchesStorage = (a = acct()) => !a.unreadable && (a.owner ?? null) === tabOwner
+  && (a.era ?? null) === tabEra && (a.session?.user?.id ?? null) === tabUser
+  && hooks.progressCurrent?.() !== false;
+function requireCurrent(a = acct()) {
+  if (!tabMatchesStorage(a)) throw new Error(reloadMessage);
+  return a;
+}
+export const accountStale = () => accountsOn() && !tabMatchesStorage();
+export function setAccountHooks(h) {
+  hooks = { ...hooks, ...h };
+  const a = acct();
+  tabOwner = a.owner ?? null;
+  tabEra = a.era ?? null;
+  tabUser = a.session?.user?.id ?? null;
+}
 export const accountsOn = () => configured(CFG);
 // The last sync failed: the Settings button shows a dot.
-export const accountProblem = () => accountsOn() && !!acct().error;
+export const accountProblem = () => accountsOn() && (!!acct().error || !tabMatchesStorage());
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
 
@@ -26,14 +44,29 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", 
 //   means linked, and no other account may sync it), lastSyncedAt (ms),
 //   error (the last automatic sync's failure), dirty (a change since the last
 //   sync) }
+const validId = (value) => typeof value === "string" && value.trim().length > 0;
 function acct() {
-  try { const a = JSON.parse(localStorage.getItem(KEY) || "{}"); return a && typeof a === "object" && !Array.isArray(a) ? a : {}; }
-  catch { return {}; }
+  try {
+    const a = JSON.parse(localStorage.getItem(KEY) ?? "{}");
+    if (a && typeof a === "object" && !Array.isArray(a)
+      && (!("owner" in a) || validId(a.owner))
+      && (!("era" in a) || validId(a.era))
+      && (!("session" in a) || validId(a.session?.user?.id))) return a;
+  } catch { /* Never treat unreadable ownership metadata as an unlinked phone. */ }
+  return { unreadable: true };
 }
 function setAcct(patch) {
-  const next = { ...acct(), ...patch };
+  const next = { ...requireCurrent(), ...patch };
   for (const k of Object.keys(next)) if (next[k] === undefined || next[k] === null || next[k] === "") delete next[k];
-  try { localStorage.setItem(KEY, JSON.stringify(next)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(next)); }
+  catch { throw new Error("Could not save account changes. Check browser storage and try again."); }
+  // Change the tab's identity only after the ownership record is durable.
+  tabOwner = next.owner ?? null;
+  tabEra = next.era ?? null;
+  tabUser = next.session?.user?.id ?? null;
+}
+function tryStatus(patch) {
+  try { setAcct(patch); } catch { /* A status marker must never replace a different tab's data or hide a failed save. */ }
 }
 
 let busy = false;
@@ -45,7 +78,7 @@ const say = (msg, tone = "") => { note = { msg, tone }; };
 const linked = (a = acct()) => !!a.session && a.owner === a.session.user.id;
 
 // app.js calls this after every save, so leaving the app sends the change up.
-export function markDirty() { if (accountsOn() && linked()) setAcct({ dirty: true }); }
+export function markDirty() { if (accountsOn() && linked() && tabMatchesStorage()) tryStatus({ dirty: true }); }
 
 const when = (t) => {
   const mins = Math.round((Date.now() - t) / 60000);
@@ -63,15 +96,19 @@ const PRIVACY = `
       <li><b>Your progress</b>: the cards you learned and when they're due, daily practice counts, the words you caught with their notes, the phrases you logged using, and your settings (not the voice). Nothing else: no name, phone number, location or contacts.</li>
       <li><b>Sign-in records</b> the sign-in service keeps for security: when you signed in, your IP address and kind of browser.</li>
       <li><b>Who can see it:</b> only you, through the app; the database refuses your entries to anyone else signed in. The owner, who invited you, runs the database, so they could technically look, and they won't.</li>
-      <li><b>Where:</b> on this phone, in a database run by Supabase in Tokyo, Japan, and in a nightly encrypted backup only the owner can open.</li>
+      <li><b>Where:</b> on this phone, in a database run by Supabase in Tokyo, Japan, and in any encrypted backups. Only the owner can open those backups.</li>
       <li><b>No ads, analytics or trackers.</b></li>
-      <li><b>Export</b> your progress any time (Export backup, above). <b>Delete my account</b> removes you and everything you logged, in every app at once; the encrypted backups that still hold it are replaced over 14 days.</li>
+      <li><b>Export</b> your progress any time (Export backup, above). <b>Delete my account</b> removes your account and its data from all apps on this service. Copies on your devices can remain. Encrypted backups normally expire after 14 days. Delayed backups can extend that window.</li>
     </ul>
   </details>`;
 
 export function accountHTML() {
   if (!accountsOn()) return "";
   const a = acct();
+  if (!tabMatchesStorage(a)) {
+    const message = a.unreadable ? "Account storage is unavailable. Check browser storage and reload." : reloadMessage;
+    return `<details class="card" id="account" open><summary>Account</summary><p class="msg bad">${esc(message)}</p></details>`;
+  }
   const off = busy ? " disabled" : "";
   const status = busy || note.msg ? `<p class="msg ${note.tone}" role="status">${esc(busy ? "Working…" : note.msg)}</p>` : `<p class="msg" role="status"></p>`;
   let body;
@@ -101,9 +138,9 @@ export function accountHTML() {
     body = `
       <dl class="facts">
         <div><dt>Signed in as</dt><dd>${esc(a.session.user.email || "your account")}</dd></div>
-        <div><dt>Last synced</dt><dd>${a.lastSyncedAt ? esc(when(a.lastSyncedAt)) : "not yet"}</dd></div>
+        <div><dt>Last synced</dt><dd>${!other && a.lastSyncedAt ? esc(when(a.lastSyncedAt)) : "not yet"}</dd></div>
       </dl>
-      ${other ? `<p class="small muted" style="margin:0">The progress on this phone was synced with a different account, so it is not sent to this one. Erase it here to start this account on this phone (the other account keeps its copy).</p>` : ""}
+      ${other ? `<p class="small muted" style="margin:0">This phone's progress belongs to another account. It won't be sent to this one. Export a backup before erasing it if you need to keep unsynced progress.</p>` : ""}
       ${a.error ? `<p class="msg bad">Last automatic sync failed: ${esc(a.error)}</p>` : ""}
       ${!other && a.owner ? `<p class="small muted" style="margin:0">Syncs on its own when you open the app and after you practice. A sync merges: progress from both sides is kept, the newer change wins.</p>` : ""}
       ${!other && !a.owner ? `<p class="small muted" style="margin:0">Sync now once to send this phone's progress to your account and turn on syncing.</p>` : ""}
@@ -116,7 +153,7 @@ export function accountHTML() {
       ${PRIVACY}`;
   }
   // Closed until there is something to do or read; a redraw keeps it as the person left it.
-  const open = !!(a.error || note.msg || busy || pendingEmail || (a.session && !a.owner) || globalThis.document?.getElementById?.("account")?.open);
+  const open = !!(a.error || note.msg || busy || pendingEmail || (a.session && !linked(a)) || globalThis.document?.getElementById?.("account")?.open);
   const head = a.session ? (a.error ? "Account · sync failed" : "Account · signed in") : "Account";
   return `
   <details class="card" id="account"${open ? " open" : ""}>
@@ -130,7 +167,7 @@ async function run(job) {
   busy = true;
   say("");
   hooks.render();
-  try { await job(); }
+  try { requireCurrent(); await job(); }
   catch (e) { say(e.message, "bad"); }
   finally { busy = false; hooks.render(); }
 }
@@ -138,30 +175,33 @@ async function run(job) {
 // ---------- session ----------
 
 async function refresh(session) {
+  requireCurrent();
   let next;
   try { next = await refreshSession(CFG, session); }
   catch (e) {
     // Another tab may have rotated the refresh token first: its newer session is good.
-    const stored = acct().session;
+    const stored = requireCurrent().session;
     if (stored && stored.refreshToken !== session.refreshToken) return stored;
     // The sign-in is gone for good (revoked, expired, account deleted): forget it.
     if (e.status === 400 || e.status === 401 || e.status === 403) setAcct({ session: null });
     throw e;
   }
-  const stored = acct().session;
+  const stored = requireCurrent().session;
   if (!stored) throw new Error("You are signed out. Sign in again.");
   if (stored.refreshToken !== session.refreshToken) return stored;
+  if (next.user.id !== session.user.id) throw new Error(reloadMessage);
   setAcct({ session: next });
   return next;
 }
 
 async function withSession(fn) {
-  let session = acct().session;
+  let session = requireCurrent().session;
   if (!session) throw new Error("You are signed out. Sign in again.");
   if (needsRefresh(session)) session = await refresh(session);
   try { return await fn(session); }
   catch (e) {
     if (e.status !== 401) throw e;
+    requireCurrent();
     return fn(await refresh(session));
   }
 }
@@ -212,16 +252,28 @@ export function handleAccountAct(act) {
   return false;
 }
 
-// Reset all on a signed-in phone: the account keeps its copy.
-export const resetNote = () => (accountsOn() && linked() ? " Your account keeps its copy, and it comes back on the next sync. To remove it from your account too, use Delete my account." : "");
+export const resetNote = () => (accountsOn() && linked() ? " Only progress already saved to your account can return on the next sync. Unsynced progress will be lost." : "");
 
+// Invalidate suspended tabs before removing progress. Keep the ownership
+// marker until the old records have actually been removed from this device.
+export function resetLocalProgress() {
+  if (busy) throw new Error("Wait for syncing to finish before resetting.");
+  clearProgress();
+}
+function clearProgress() {
+  if (accountsOn()) setAcct({ era: globalThis.crypto?.randomUUID?.() ?? String(Date.now()) + "-" + Math.random() });
+  if (typeof hooks.clearState === "function") hooks.clearState();
+  else hooks.setState(hooks.blank());
+}
 function eraseLocal() {
-  hooks.setState(hooks.blank());
+  clearProgress();
   setAcct({ owner: null, lastSyncedAt: null, error: null, dirty: null });
 }
 
+const notebookNotice = "Notebook entries stay in this browser. Anyone using it can read them.";
+
 async function eraseForThisAccount() {
-  if (!confirm("Erase all progress on this phone? It belongs to another account, which keeps its copy as of its last sync; progress here since then is lost. Then this account's progress comes down here.")) return;
+  if (!confirm(`Erase the other account's progress from this phone and load yours? Unsynced progress will be lost.\n\n${notebookNotice}`)) return;
   eraseLocal();
   await accountSync({ interactive: true });
 }
@@ -235,14 +287,16 @@ async function signOutHere() {
     try { await accountSync({ interactive: false }); synced = true; }
     catch (e) { console.warn("nihongo: last sync before sign-out failed", e.message); }
   }
-  const current = acct().session;
+  const current = requireCurrent().session;
+  const confirmed = synced && !acct().dirty ? JSON.stringify(hooks.getState()) : null;
   // Best effort: the sign-in is forgotten here even if the server cannot be reached.
   if (current) await signOut(CFG, current).catch((e) => console.warn("nihongo: sign-out did not reach the server", e.message));
+  synced = confirmed !== null && !requireCurrent().dirty && JSON.stringify(hooks.getState()) === confirmed;
   setAcct({ session: null, error: null, dirty: null });
   const keeps = synced ? "your account keeps its copy"
-    : wasLinked ? "the last sync failed, so progress since your last sync is only on this phone and would be lost"
+    : wasLinked ? "some progress may be only on this phone and would be lost"
     : "this phone's progress was never sent to your account, so erasing it loses it";
-  if (confirm(`Signed out. Also erase the progress on this phone? Do this if someone else uses this phone: ${keeps}.`)) {
+  if (confirm(`Signed out. Also erase the progress on this phone? If you erase it, ${keeps}.\n\n${notebookNotice}`)) {
     eraseLocal();
     say("Signed out, and this phone's progress erased.", "good");
   } else {
@@ -253,12 +307,12 @@ async function signOutHere() {
 async function deleteMine() {
   const { session } = acct();
   if (!session) throw new Error("You are signed out. Sign in again.");
-  if (!confirm(`Delete the account ${session.user.email}? This removes you and everything you logged, in Nihongo Ears and the owner's other apps, from the database. It cannot be undone.`)) return;
+  if (!confirm(`Delete the account ${session.user.email}? This removes you and everything you logged, in Nihongo Ears and the owner's other apps, from the database. It cannot be undone.\n\n${notebookNotice}`)) return;
   await withSession((s) => deleteAccount(CFG, s));
   // owner stays (the deleted account's id): kept progress can then never go up
   // to whoever signs in next, only be erased.
   setAcct({ session: null, lastSyncedAt: null, error: null, dirty: null });
-  if (confirm("Your account is deleted. Also erase the progress on this phone?")) {
+  if (confirm(`Your account is deleted. Also erase the progress on this phone?\n\n${notebookNotice}`)) {
     eraseLocal();
     say("Account deleted, and this phone's progress erased.", "good");
   } else {
@@ -268,41 +322,53 @@ async function deleteMine() {
 
 // ---------- sync ----------
 
-const countRecords = (s) => Object.keys(s.cards || {}).length + (s.catches || []).length + (s.used || []).length + Object.keys(s.activity || {}).length;
-
 // Merge this device's progress with the account's rows record by record,
 // upload what changed and apply the merge here. A device not linked to any
 // account yet asks before sending its progress up (fresh: right after
 // signing in), and a device linked to another account never syncs.
 async function accountSync({ interactive, fresh = false }) {
+  // Keep the same consented snapshot even across a 401 and token refresh.
+  let firstSnapshot;
   await withSession(async (session) => {
-    const { owner } = acct();
+    const startAcct = requireCurrent();
+    const owner = startAcct.owner ?? null;
     if (owner && owner !== session.user.id) throw new Error("This phone's progress belongs to another account. Erase it in Account to use this one.");
     const startedAt = Date.now();
     const deviceId = hooks.deviceId();
-    const before = hooks.getState();
+    // The app edits state in place. Keep the first upload limited to the
+    // snapshot counted at consent, even while the download is in flight.
+    if (!owner) firstSnapshot = structuredClone(hooks.getState());
+    const before = firstSnapshot ?? hooks.getState();
     if (!owner) {
       if (!interactive) return;
-      const n = countRecords(before);
+      const n = stateToRows(before, deviceId).size;
       if (n > 0 && !confirm(`Send this phone's progress (${n} ${n === 1 ? "record" : "records"}) to the account ${session.user.email}? It is merged with anything already there: progress from both is kept, and where both have the same card, the newer change wins.`)) {
         say(fresh ? "Signed in. Nothing was sent: Sync now when you're ready." : "Sync cancelled. Nothing changed.");
         return;
       }
     }
-    // A change saved from here on marks the phone dirty again (markDirty), and goes up next time.
-    setAcct({ dirty: null });
+    // Reserve the owner before any batch can reach the server. A lost
+    // response or partial write must never leave the records up for grabs.
+    setAcct({ owner: session.user.id, dirty: null });
+    // Recheck before each request, including every page, retry and upload
+    // batch. An already-sent request cannot be recalled.
+    const checkedFetch = (...args) => {
+      requireCurrent();
+      return fetch(...args);
+    };
     let rows, pushed;
-    try { ({ rows, pushed } = await cloudSync(CFG, session, before, deviceId)); }
-    catch (e) { setAcct({ dirty: true }); throw e; }
-    // Another tab may have erased this phone or linked it elsewhere meanwhile.
-    if (acct().owner !== owner) throw new Error("This phone's account changed while syncing. Nothing here was changed: sync again.");
-    // The account has the merged copy now: link this device before applying it.
-    setAcct({ owner: session.user.id });
+    try { ({ rows, pushed } = await cloudSync(CFG, session, before, deviceId, checkedFetch)); }
+    catch (e) { tryStatus({ dirty: true }); throw e; }
+    requireCurrent();
     const current = hooks.getState();
     const next = applyRows(current, rows, deviceId);
-    const changed = countChanged(stateToRows(current, deviceId), stateToRows(next, deviceId));
-    const changedMeanwhile = !!acct().dirty;
-    if (changed) hooks.setState(next);
+    const currentRows = stateToRows(current, deviceId);
+    const changed = countChanged(currentRows, stateToRows(next, deviceId));
+    const changedMeanwhile = !!acct().dirty || (!!firstSnapshot && countChanged(stateToRows(before, deviceId), currentRows) > 0);
+    if (changed && hooks.setState(next) === false) {
+      tryStatus({ dirty: true });
+      throw new Error("This phone could not save the update. Free space and sync again.");
+    }
     setAcct({ lastSyncedAt: startedAt, error: null, dirty: changedMeanwhile || null });
     const parts = [pushed ? `${pushed} sent` : "", changed ? `${changed} updated from your account` : ""].filter(Boolean);
     say(`${fresh ? "Signed in and synced." : "Synced."}${parts.length ? ` ${parts.join(", ")}.` : ""}`, "good");
@@ -315,7 +381,7 @@ async function accountSync({ interactive, fresh = false }) {
 export async function accountAutoSync({ leaving = false } = {}) {
   if (!accountsOn() || busy || navigator.onLine === false) return;
   const a = acct();
-  if (!linked(a)) return;
+  if (!linked(a) || !tabMatchesStorage(a)) return;
   if (leaving ? !a.dirty : a.lastSyncedAt && Date.now() - a.lastSyncedAt < AUTO_EVERY_MS && !a.dirty) return;
   busy = true;
   try { await accountSync({ interactive: false }); }
@@ -323,7 +389,7 @@ export async function accountAutoSync({ leaving = false } = {}) {
     // On backgrounding (leaving: true), iOS Safari routinely aborts in-flight
     // requests; keep `dirty` for the next open instead of persisting an error
     // banner unless the session itself was cleared (e.g. revoked).
-    if (!leaving || !acct().session) setAcct({ error: e.message });
+    if (!leaving || !acct().session) tryStatus({ error: e.message });
   }
   finally { busy = false; }
   note = { msg: "", tone: "" };

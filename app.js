@@ -1,7 +1,7 @@
 // Nihongo Ears: a personal Japanese speaking & listening trainer.
 // Progress lives in this browser (localStorage). Signing in to an account
 // (account-view.js) also keeps a copy there, synced record by record.
-import { setAccountHooks, accountsOn, accountProblem, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
+import { setAccountHooks, accountsOn, accountProblem, accountStale, resetLocalProgress, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
 import { openWalk } from "./walk.js";
 import { openNotebook } from "./notebook.js";
 import { blank, normalize, validateBackup } from "./backup.js";
@@ -22,20 +22,38 @@ const today = () => dayKey();
 // This browser's id: activity is counted per device, so two phones add up.
 // Its own key, so a backup never carries it to another device.
 const DEVICE_KEY = "nihongo.device";
+let cachedDeviceId = null;
 function deviceId() {
-  let id = localStorage.getItem(DEVICE_KEY);
+  if (cachedDeviceId) return cachedDeviceId;
+  let id = "";
+  try { id = localStorage.getItem(DEVICE_KEY) || ""; } catch {}
   if (!id) { id = Math.random().toString(36).slice(2, 10) + Date.now().toString(36); try { localStorage.setItem(DEVICE_KEY, id); } catch {} }
+  cachedDeviceId = id;
   return id;
 }
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`;
 
+// Remember the exact progress last read or written here. A sibling tab can
+// save new work without changing the signed-in account or reset marker.
+let storedProgress;
+function progressCurrent() {
+  try { return localStorage.getItem(KEY) === storedProgress; }
+  catch { return false; }
+}
+function storeProgress(next) {
+  if (!progressCurrent()) throw new Error("Reload to see the latest progress.");
+  const raw = JSON.stringify(next);
+  localStorage.setItem(KEY, raw);
+  storedProgress = raw;
+}
 function load() {
   try {
     const raw = localStorage.getItem(KEY);
+    storedProgress = raw;
     if (!raw) return blank();
     const parsed = JSON.parse(raw), s = normalize(parsed);
     // Keep the keys given to uses logged before accounts (a failed write is fine: they are the same next time).
-    if (Array.isArray(parsed.used) && parsed.used.some((u) => u && !u.key)) try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
+    if (Array.isArray(parsed.used) && parsed.used.some((u) => u && !u.key)) try { storeProgress(s); } catch {}
     return s;
   } catch { return blank(); }
 }
@@ -50,8 +68,12 @@ function indexCatches() {
 }
 indexCatches();
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); markDirty(); }
-  catch { toast("Couldn't save. Is private browsing on?"); }
+  if (accountStale() || !progressCurrent()) {
+    toast("Check browser storage and reload to see the latest progress before saving.");
+    return false;
+  }
+  try { storeProgress(state); markDirty(); return true; }
+  catch { toast("Couldn't save — storage may be full or blocked. Changes stay in memory until saved."); return false; }
 }
 function bump(field, n = 1) {
   const d = today();
@@ -182,7 +204,7 @@ function toast(msg) {
   document.querySelector(".toast")?.remove();
   const t = Object.assign(document.createElement("div"), { className: "toast", textContent: msg });
   document.body.append(t);
-  setTimeout(() => t.remove(), 2200);
+  setTimeout(() => t.remove(), msg.length > 50 ? 5200 : 2200);
   announce(msg);
 }
 // The common words inside a phrase, under its meaning.
@@ -700,8 +722,7 @@ function viewWords() {
   <button class="btn sm ghost" data-go="learn">← Practice</button>
   <h2>Word list</h2>
   <p class="sub">Every phrase in the app, with the common words inside it.</p>
-  <label for="word-q" class="visually-hidden">Search</label>
-  <input id="word-q" type="search" placeholder="Search romaji or English" autocomplete="off" autocapitalize="none" data-word-search>
+  <input id="word-q" type="search" aria-label="Search romaji or English" placeholder="Search romaji or English" autocomplete="off" autocapitalize="none" data-word-search>
   <p class="small muted" id="word-count" role="status">${items.size} phrases</p>
   <button type="button" class="btn block" data-clear-words hidden>Clear search</button>
   ${batches.map((b) => `<section data-word-group><h3>${esc(b.title)}</h3><ul class="list">${b.items.map((it) => `
@@ -935,10 +956,10 @@ function testAct(d) {
     const res = scorePlacement({ answers: s.answers, earComfort: s.earComfort, goalNote: s.goalNote, day: today(), at: now, id: now });
     state.tests.push(res);
     bump("practiced");
-    save();
+    const saved = save();
     accountAutoSync();
     go("test", { session: { stage: "home", selectedId: res.id } });
-    toast("Level test saved!");
+    if (saved) toast("Level test saved!");
     return;
   }
   if (!q || Date.now() - s.shownAt < 300) return;
@@ -1303,10 +1324,10 @@ $view.addEventListener("click", (e) => {
   if (d.mission) {
     if (state.used.some((u) => u.id === d.mission && u.day === today())) return;
     state.used.push({ id: d.mission, day: today(), note: "", key: uid(), at: Date.now() });
-    bump("used"); save(); render(); toast("Logged. Nice work using it for real.");
+    bump("used"); const saved = save(); render(); if (saved) toast("Logged. Nice work using it for real.");
     return;
   }
-  if (d.anchor) { state.settings.anchor = d.anchor; save(); render(); toast(`Set: ${d.anchor.toLowerCase()}.`); return; }
+  if (d.anchor) { state.settings.anchor = d.anchor; const saved = save(); render(); if (saved) toast(`Set: ${d.anchor.toLowerCase()}.`); return; }
 
   if ("learnAdd" in d || "learnSkip" in d || "learnNext" in d) {
     const id = session.queue[session.i];
@@ -1386,12 +1407,12 @@ $view.addEventListener("click", (e) => {
     const note = prompt("Any note? (optional, e.g. who / where)");
     if (note === null) return;
     state.used.push({ id: d.used, day: today(), note: note.trim(), key: uid(), at: Date.now() });
-    bump("used"); save(); render(); toast("Logged. Nice work using it for real.");
+    bump("used"); const saved = save(); render(); if (saved) toast("Logged. Nice work using it for real.");
     return;
   }
   if (d.catchReview) {
     const c = state.catches.find((x) => String(x.id) === d.catchReview);
-    if (c) { c.inReview = true; c.at = Date.now(); state.cards[`c-${c.id}`] = newCard(); save(); render(); toast("Added to review."); }
+    if (c) { c.inReview = true; c.at = Date.now(); state.cards[`c-${c.id}`] = newCard(); const saved = save(); render(); if (saved) toast("Added to review."); }
     return;
   }
   if (d.catchDel) {
@@ -1408,7 +1429,9 @@ $view.addEventListener("click", (e) => {
   if ("export" in d) return exportBackup();
   if ("reset" in d) {
     if (!confirm(`Erase all progress on this device? Export a backup first to keep your progress. Your notebook will stay in this browser.${resetNote()}`)) return;
-    state = blank(); indexCatches(); save(); go("home"); toast("Reset."); return;
+    try { resetLocalProgress(); go("home"); toast("Reset."); }
+    catch (err) { toast(err.message); }
+    return;
   }
 });
 
@@ -1441,7 +1464,7 @@ $view.addEventListener("submit", (e) => {
   if (!romaji) return;
   state.catches.push({ id: Date.now(), romaji, english: String(data.english || "").trim(), note: String(data.note || "").trim(), day: today(), inReview: false, at: Date.now() });
   indexCatches();
-  save(); render(); toast("Caught. Add it to review once you know the meaning.");
+  const saved = save(); render(); if (saved) toast("Caught. Add it to review once you know the meaning.");
 });
 
 // ------------------------------------------------------------------ backup
@@ -1452,22 +1475,46 @@ function exportBackup() {
   setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
 }
 async function importBackup(file) {
+  const before = storedProgress;
+  let next;
   try {
     const data = JSON.parse(await file.text());
-    const s = validateBackup(data);
-    if (!confirm("Replace the progress on this device with this backup?")) return;
-    state = normalize(s);
-    indexCatches();
-    save(); go("home"); toast("Backup restored.");
-  } catch { toast("That file isn't a Nihongo Ears backup."); }
+    next = normalize(validateBackup(data));
+  } catch { toast("Can't read this backup. Your progress hasn't changed."); return; }
+  if (accountStale() || before !== storedProgress || !progressCurrent()) {
+    toast("Progress changed. Reload and check it before restoring a backup.");
+    return;
+  }
+  if (!confirm("Replace the progress on this device with this backup?")) return;
+  // Never expose a replacement to auto-sync if storage refused the restore.
+  if (accountStale()) { toast("Reload and check your account before restoring a backup."); return; }
+  try { storeProgress(next); }
+  catch { toast("Couldn't restore. Check browser storage. Your progress hasn't changed."); return; }
+  state = next;
+  indexCatches();
+  markDirty();
+  go("home");
+  toast("Backup restored.");
 }
 
 // ------------------------------------------------------------------ start
 // Redraw only on Today and on Settings, where the Account panel is: elsewhere a redraw could cut into a session.
 const redrawHome = () => { if (tab === "home" || tab === "settings") render(); else updateChrome(); };
 setAccountHooks({
+  progressCurrent,
   getState: () => state,
-  setState: (next) => { state = next; indexCatches(); save(); redrawHome(); },
+  setState: (next) => {
+    if (accountStale()) return false;
+    try { storeProgress(next); } catch { return false; }
+    state = next; indexCatches(); redrawHome();
+    return true;
+  },
+  clearState: () => {
+    if (!progressCurrent()) throw new Error("Reload to see the latest progress before erasing it.");
+    try { localStorage.removeItem(KEY); storedProgress = null; }
+    catch { throw new Error("Could not erase local progress. Check browser storage and try again."); }
+    state = blank(); indexCatches(); redrawHome();
+  },
   deviceId,
   blank,
   render: redrawHome,

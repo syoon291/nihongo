@@ -27,6 +27,25 @@ test("validateBackup accepts a valid Nihongo Ears backup and pre-account backups
   assert.equal(norm.used[0].key, "l-2026-12-11-p1-0");
 });
 
+test("a malformed record cannot replace valid progress even when every store has the right shape", () => {
+  const day = "2026-12-11";
+  const check = { id: 42, day, answers: [] };
+  for (const partial of [
+    { cards: { old: null } }, { cards: { old: { due: "never" } } },
+    { catches: [{ id: 1 }] }, { catches: [null] }, { used: [{ day }] },
+    { activity: { [day]: null } }, { others: { another: 1 } },
+    { tests: [{ ...check, answers: [null] }] },
+    { tests: [{ ...check, scores: { byTier: {} } }] },
+    { tests: [{ ...check, scores: { overall: { pct: "many" } } }] },
+    { deleted: { ["other\0key"]: 123 } }, { deleted: { ["cards\0"]: 123 } },
+    { deleted: { ["catches\0id"]: "bad" } },
+  ]) {
+    assert.throws(() => validateBackup({ app: "nihongo-ears", state: { ...blank(), ...partial } }), /not a backup/);
+  }
+  const current = { ...blank(), tests: [check], deleted: { ["cards\0c-1"]: 123, ["catches\0" + 1]: 123 } };
+  assert.equal(validateBackup({ app: "nihongo-ears", state: current }), current);
+});
+
 test("validateBackup rejects wrong app id, bare state, and non-object payloads", () => {
   for (const bad of [
     null,
@@ -189,6 +208,7 @@ test("account-view tolerates localStorage QuotaExceededError and suppresses leav
     expiresAt: Date.now() + 3600e3,
     user: { id: "u1", email: "a@example.com" },
   };
+  store.set("nihongo.account", JSON.stringify({ session, owner: "u1", dirty: true }));
   setAccountHooks({
     getState: () => blank(),
     setState: () => {},
@@ -197,8 +217,6 @@ test("account-view tolerates localStorage QuotaExceededError and suppresses leav
     render: () => {},
   });
   try {
-    store.set("nihongo.account", JSON.stringify({ session, owner: "u1", dirty: true }));
-
     // Private mode / QuotaExceededError on write must not throw.
     throwOnSet = true;
     assert.doesNotThrow(() => markDirty());

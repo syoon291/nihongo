@@ -120,8 +120,10 @@ test("offline GET ignores the query but never takes a resource from another cach
   sw.seed("sibling-v1", { "app.js": "foreign", "missing.js": "foreign" });
   sw.seed("nihongo-v9999", { "new.js": "future" });
   await sw.install();
-  const { result } = await sw.request("app.js?revision=2");
-  assert.equal(await result.text(), "shell:" + url("app.js"));
+  for (const file of ["app.js", "notebook.js", "styles.css", "content.json"]) {
+    const { result } = await sw.request(file + "?revision=2");
+    assert.equal(await result.text(), "shell:" + url(file), file);
+  }
   for (const path of ["missing.js", "new.js", "audio/missing.mp3"]) {
     assert.equal((await sw.request(path)).result.type, "error", path);
   }

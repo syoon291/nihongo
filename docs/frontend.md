@@ -46,7 +46,7 @@ The header's streak pill updates on every render.
 
 ### Notebook and Hands-free
 
-Open Notebook from Today or Practice, or use **Ask / note** on a phrase to attach its romaji and English. Tap a word to ask its meaning, or to insert it into a draft. `notebook.js` looks up answers offline: the current phrase’s `words` definitions take priority, followed by phrase matches in romaji or English. Definitions from other lessons are labeled separately.
+Open Notebook from Today or Practice, or use **Ask / note** on a phrase to attach its romaji and English. Tap a word to ask its meaning, or to insert it into a draft. `notebook.js` looks up answers offline: the current phrase’s `words` definitions take priority, followed by phrase matches in romaji or English. Definitions from other lessons are labeled separately. Saved entries can be edited in place (`Edit` → `Save changes`, backed by `updateEntry`) or deleted; if `localStorage` rejects a write (such as `QuotaExceededError`), the sheet shows an error in its status line without clearing the in-memory draft so the learner can copy or retry once space is available.
 
 Unmatched questions stay open. Use **Open only** to find them without scrolling through notes and answered lookups. Answer one by hand, or copy only the questions displayed in the notebook that are still open (IDs, text and phrase context, not notes) to a tutor and paste back a JSON object mapping IDs to answers. Only matching open questions receive answers. The app makes no tutor request.
 
@@ -85,7 +85,7 @@ XP, badges and leaderboards are left out on purpose.
 
 ## State
 
-One object, saved as JSON in `localStorage` under the key `nihongo.v1` after every change:
+The browser stores one JSON object under `nihongo.v1`. Before writing or clearing it, the app compares the stored string with the last version this tab read or wrote. A change in a second tab requires a reload. A failed save leaves the in-memory progress available and shows a warning instead of a success message.
 
 | Field | Shape | Meaning |
 |-------|-------|---------|
@@ -133,7 +133,7 @@ On iPhone a better voice comes from Settings → Accessibility → Spoken Conten
 
 ## Backup
 
-Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import accepts that file (`validateBackup` in `backup.js` checks `app` is `nihongo-ears` and the stores have the right shape), confirms, and replaces this device's progress. Reset erases progress on this device after a confirm (a signed-in device's account keeps its copy).
+Export downloads `nihongo-backup-<date>.json` as `{ app, exported, state }`. Import checks the app, stores and individual records before asking to replace local progress. If the saved progress changed while the file was opening, reload and check it first. The app saves the replacement before displaying or syncing it. A failed restore leaves existing progress intact. Reset erases progress on this device after confirmation. Only successfully synced progress can return from the account.
 
 ## API integration
 

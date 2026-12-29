@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lessonAnswer, tutorPrompt, applyReplies } from "../notebook.js";
+import { lessonAnswer, tutorPrompt, applyReplies, updateEntry, NOTEBOOK_KEY, readNotebook, writeNotebook } from "../notebook.js";
+import { stateToRows } from "../account.js";
 
 const phrase = { romaji: "Mō ichido itte", english: "Say it again", words: "ichido = once", ja: "hidden" };
 test("lookup answers only supported translations and phrase glosses", () => {
@@ -53,4 +54,86 @@ test("natural questions preserve vowel length and don't translate English homoph
   assert.match(lessonAnswer("How do I say no?", lessons), /Uun/);
   assert.doesNotMatch(lessonAnswer("What does mō mean?", lessons), /too/);
   assert.doesNotMatch(lessonAnswer("What does mo mean?", lessons), /already/);
+});
+
+function makeStorage() {
+  const map = new Map();
+  let failWrite = false;
+  return {
+    map,
+    set failWrite(v) { failWrite = v; },
+    getItem(k) { return map.has(k) ? map.get(k) : null; },
+    setItem(k, v) {
+      if (failWrite) throw new DOMException("Quota exceeded", "QuotaExceededError");
+      map.set(k, String(v));
+    },
+    removeItem(k) { map.delete(k); },
+  };
+}
+
+test("notebook create, edit, and reload persistence over localStorage", () => {
+  const storage = makeStorage();
+  assert.deepEqual(readNotebook(storage), []);
+
+  // Create synthetic note and persist
+  const created = [{ id: "n1", kind: "note", text: "Sumimasen works for excuse me", phrase: "", answer: "", lesson: false }];
+  writeNotebook(created, storage);
+
+  // Simulated reload reads persisted entry
+  const reloaded = readNotebook(storage);
+  assert.equal(reloaded.length, 1);
+  assert.equal(reloaded[0].text, "Sumimasen works for excuse me");
+
+  // Edit entry text, preserve other fields, persist, and reload again
+  const edited = updateEntry(reloaded, "n1", "  Sumimasen works for excuse me and sorry  ");
+  assert.equal(edited[0].id, "n1");
+  assert.equal(edited[0].kind, "note");
+  assert.equal(edited[0].text, "Sumimasen works for excuse me and sorry");
+  assert.equal(reloaded[0].text, "Sumimasen works for excuse me", "updateEntry does not mutate original array");
+  writeNotebook(edited, storage);
+
+  const afterReload = readNotebook(storage);
+  assert.equal(afterReload[0].text, "Sumimasen works for excuse me and sorry");
+  assert.equal(JSON.parse(storage.getItem(NOTEBOOK_KEY))[0].text, "Sumimasen works for excuse me and sorry");
+
+  // Empty text and unknown id are refused cleanly
+  assert.throws(() => updateEntry(afterReload, "n1", "   "), /empty/);
+  assert.throws(() => updateEntry(afterReload, "missing", "Valid"), /not found/);
+});
+
+test("notebook storage QuotaExceededError preserves previous entries and recovers on retry", () => {
+  const storage = makeStorage();
+  const initial = [{ id: "n1", kind: "note", text: "Original note", phrase: "", answer: "", lesson: false }];
+  writeNotebook(initial, storage);
+
+  // Simulate quota failure during edit
+  storage.failWrite = true;
+  const draftEdit = updateEntry(readNotebook(storage), "n1", "Edited draft while full");
+  assert.throws(() => writeNotebook(draftEdit, storage), (err) => err.name === "QuotaExceededError");
+  assert.equal(readNotebook(storage)[0].text, "Original note", "failed write must not corrupt prior saved data");
+
+  // Recover once storage is writable again
+  storage.failWrite = false;
+  writeNotebook(draftEdit, storage);
+  assert.equal(readNotebook(storage)[0].text, "Edited draft while full");
+
+  // Corrupt / non-array storage is rejected cleanly
+  storage.map.set(NOTEBOOK_KEY, '{"not":"an array"}');
+  assert.throws(() => readNotebook(storage), /invalid/);
+  storage.map.set(NOTEBOOK_KEY, "{broken json");
+  assert.throws(() => readNotebook(storage));
+});
+
+test("notebook data is strictly device-local and never included in synced account rows", () => {
+  const state = {
+    cards: {}, activity: {}, used: [], catches: [], tests: [],
+    settings: { newPerDay: 20, direction: "listen", rate: 0.9, voice: "" },
+    settingsAt: 0, others: {}, deleted: {},
+    notebook: [{ id: "n1", kind: "note", text: "Should never sync" }],
+  };
+  const rows = stateToRows(state, "devA");
+  assert.equal(rows.size, 0);
+  for (const row of rows.values()) {
+    assert.notEqual(row.store, "notebook");
+  }
 });

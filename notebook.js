@@ -67,19 +67,43 @@ export function applyReplies(entries, raw) {
   return next;
 }
 
+export function updateEntry(entries, id, rawText) {
+  const text = String(rawText ?? "").trim();
+  if (!text) throw Error("Entry text cannot be empty.");
+  let found = false;
+  const next = entries.map(e => {
+    if (e.id !== id) return e;
+    found = true;
+    return { ...e, text };
+  });
+  if (!found) throw Error("Entry not found.");
+  return next;
+}
+
+export const NOTEBOOK_KEY = "nihongo.notebook.v1";
+export function readNotebook(storage = globalThis.localStorage) {
+  const raw = storage.getItem(NOTEBOOK_KEY);
+  if (raw == null) return [];
+  const parsed = JSON.parse(raw);
+  if (!Array.isArray(parsed)) throw Error("Notebook storage is invalid.");
+  return parsed;
+}
+export function writeNotebook(entries, storage = globalThis.localStorage) {
+  storage.setItem(NOTEBOOK_KEY, JSON.stringify(entries));
+}
+
 function wordParts(item) {
   const parts = item.romaji.split(/[\s/]+/).map(s => s.replace(/[.,!?…]/g, "")).filter(Boolean);
   const terms = (item.words || "").split(" · ").filter(s => s.includes(" = ")).map(s => s.split(" = ")[0]);
   return [...new Map([...parts, ...terms].map(s => [clean(s), s])).values()];
 }
 
-const KEY = "nihongo.notebook.v1";
 export function openNotebook({ context, items, esc, uid }) {
   const panel = document.createElement("dialog");
   panel.className = "study-sheet";
   panel.setAttribute("aria-labelledby", "book-title");
   const phrase = context ? context.romaji + " — " + context.english : "";
-  const read = () => JSON.parse(localStorage.getItem(KEY) ?? "[]");
+  const read = () => readNotebook();
   panel.innerHTML = `
     <div class="row sheet-head"><h2 id="book-title">Notebook</h2><button class="btn sm" data-close>Close</button></div>
     ${phrase ? `<p class="phrase-ref">${esc(phrase)}</p>` : ""}
@@ -107,10 +131,16 @@ export function openNotebook({ context, items, esc, uid }) {
     list.classList.toggle("open-only", active);
   };
   let displayed = [];
-  function draw(entries) {
-    // Keep unrelated, unsaved answers and the tutor reply across list updates.
-    const drafts = new Map([...list.querySelectorAll("[data-answer], [data-apply]")].map(button =>
-      [button.dataset.answer || "", button.closest("details")]));
+  function setStatus(message, { bad = false } = {}) {
+    status.className = bad ? "bad" : "";
+    status.textContent = message;
+  }
+  const draftKey = button => button.dataset.answer ? "a:" + button.dataset.answer : button.dataset.edit ? "e:" + button.dataset.edit : "apply";
+  function draw(entries, { clearDraft = "" } = {}) {
+    // Keep unrelated, unsaved edits, answers and the tutor reply across list updates.
+    const drafts = new Map([...list.querySelectorAll("[data-answer], [data-edit], [data-apply]")].map(button =>
+      [draftKey(button), button.closest("details")]));
+    if (clearDraft) drafts.delete(clearDraft);
     displayed = entries;
     const count = entries.filter(pending).length;
     panel.querySelector("[data-total]").textContent = count + " open · " + entries.length + " saved";
@@ -129,20 +159,22 @@ export function openNotebook({ context, items, esc, uid }) {
         ${e.phrase ? `<small>${esc(e.phrase)}</small>` : ""}
         <p>${esc(e.text)}</p>
         ${e.answer ? `<div class="phrase-ref"><b>${e.lesson ? "From the lesson" : "Answer"}</b><p>${esc(e.answer)}</p></div>` : ""}
+        <details><summary>Edit</summary><textarea aria-label="Edit entry" rows="4">${esc(e.text)}</textarea>
+          <button class="btn sm" data-edit="${esc(e.id)}">Save changes</button></details>
         ${pending(e) ? `<details><summary>Add answer</summary><textarea aria-label="Answer" rows="3"></textarea>
           <button class="btn sm" data-answer="${esc(e.id)}">Save answer</button></details>` : ""}
       </article>`).join("")}`;
-    for (const button of list.querySelectorAll("[data-answer], [data-apply]")) {
-      const draft = drafts.get(button.dataset.answer || "");
+    for (const button of list.querySelectorAll("[data-answer], [data-edit], [data-apply]")) {
+      const draft = drafts.get(draftKey(button));
       if (!draft) continue;
       button.closest("details").open = draft.open;
       button.previousElementSibling.value = draft.querySelector("textarea:not([readonly])").value;
     }
   }
-  function save(entries, message) {
-    localStorage.setItem(KEY, JSON.stringify(entries));
-    draw(entries);
-    status.textContent = message;
+  function save(entries, message, opts) {
+    writeNotebook(entries);
+    draw(entries, opts);
+    setStatus(message);
   }
   panel.querySelector("form").onsubmit = ev => {
     ev.preventDefault();
@@ -155,9 +187,12 @@ export function openNotebook({ context, items, esc, uid }) {
         answer ? "Answered from your lessons." : kind === "note" ? "Note saved." : "Question saved for later.");
       input.value = "";
       input.blur();
-      if (answer) status.textContent = "From your lessons · " + answer;
+      if (answer) setStatus("From your lessons · " + answer);
       status.scrollIntoView({ block: "center" });
-    } catch { status.textContent = "Could not save. Copy your text before closing."; }
+    } catch {
+      setStatus("Could not save — browser storage may be full or blocked. Your text is still here; copy it or try again.", { bad: true });
+      status.scrollIntoView({ block: "center" });
+    }
   };
   panel.onclick = async ev => {
     const d = ev.target.dataset;
@@ -185,19 +220,31 @@ export function openNotebook({ context, items, esc, uid }) {
           box.hidden = false; box.value = prompt; box.select();
         }
       }
+      if (d.edit) {
+        let next;
+        try { next = updateEntry(entries, d.edit, ev.target.previousElementSibling.value); }
+        catch { setStatus("Enter some text before saving changes.", { bad: true }); status.scrollIntoView({ block: "center" }); return; }
+        save(next, "Changes saved.", { clearDraft: "e:" + d.edit });
+        status.scrollIntoView({ block: "center" });
+        return;
+      }
       if ("apply" in d || d.answer) {
         const raw = d.answer ? JSON.stringify({ [d.answer]: ev.target.previousElementSibling.value }) : list.querySelector("[data-replies]").value;
         let next;
         try { next = applyReplies(entries, raw); }
-        catch { alert("No matching answers. Check the reply and try again."); return; }
+        catch { setStatus("No matching answers. Check the reply and try again.", { bad: true }); status.scrollIntoView({ block: "center" }); return; }
         save(next, "Answers saved.");
         const reply = list.querySelector("[data-replies]");
         if ("apply" in d && reply) reply.value = "";
+        status.scrollIntoView({ block: "center" });
       }
       if (d.remove && confirm("Delete this notebook entry?")) save(read().filter(e => e.id !== d.remove), "Entry deleted.");
-    } catch { alert("Could not update the notebook. Your saved entries have not been replaced."); }
+    } catch {
+      setStatus("Could not update the notebook — browser storage may be full or blocked. Your edits are still open; copy them or try again.", { bad: true });
+      status.scrollIntoView({ block: "center" });
+    }
   };
-  try { draw(read()); } catch { status.textContent = "Notebook unavailable. Check browser storage."; }
+  try { draw(read()); } catch { setStatus("Notebook unavailable. Check browser storage.", { bad: true }); }
   document.body.append(panel);
   panel.onclose = () => panel.remove();
   panel.showModal();

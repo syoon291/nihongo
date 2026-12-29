@@ -1,0 +1,1 @@
+{"date":"2026-12-29","project":"nihongo","summary":"Protect progress when two tabs disagree. Confirm every record in the first sync and warn about unconfirmed changes before erasing a local copy.","pr":12}
