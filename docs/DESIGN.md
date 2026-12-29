@@ -31,9 +31,11 @@ Apple-native, audio-first, zero-dependency phone PWA design contract (`390×844`
 - **Font stack:** `ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif` with `-webkit-font-smoothing: antialiased`.
 - **Optical tracking:** `-0.025em` on headings (`h2` 32px extrabold, flashcard romaji 38px), clean untracked labels.
 - **Tabular numerals:** `font-variant-numeric: tabular-nums` on streaks, ring counters, session counters, level-test KPIs, and lesson progress.
-- **Input floor:** `>= 16px` on all inputs/selects/textareas to prevent iOS Safari focus zoom.
+- **Input floor:** `>= 16px` on all inputs/selects/textareas to prevent iOS Safari focus zoom; compact `<= 375px` lesson rows wrap secondary `.quiz` pills cleanly so `320×568` stays unclipped.
 
 ## 3. Motion & Tactile Feedback
+
+- **Status messages** use the available width with a 16px gutter on each side, wrap at the card radius and stay for 5.2 seconds when longer than 50 characters. Short notices stay for 2.2 seconds.
 
 - **CSS `linear()` springs:** `--spring-snappy` for button/tile/lesson/play-orb press rebound (`:active { transform: scale(0.96) }`) and toast entry; `--spring-card` for flashcard `.enter` glide.
 - **GPU-only animation:** Shadowing turn timer animates `transform: scaleX()` (never layout-thrashing `width`).

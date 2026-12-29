@@ -4,6 +4,7 @@ owns:
   - account-view.js
   - account-config.js
   - tests/account.test.mjs
+  - tests/stale-account.test.mjs
 status: current
 ---
 
@@ -48,16 +49,18 @@ Activity is counted **per device**: the device id lives under `nihongo.device` (
 
 `account-view.js` then applies the result with `applyRows` to the progress **as it is now**, not the copy the sync started from, so anything learned or reviewed while the sync ran is newer, wins, and goes up next time.
 
-- **Linking**: a device is linked to the account its progress was synced with (`owner`). The first sync asks before sending this phone's progress up; right after signing in it runs at once.
-- **Another account on the same phone**: a linked device never syncs into another account. Signed in as someone else, the panel offers **Erase this phone's progress…**, after which that account's progress comes down.
+- **Linking**: a device is linked to the account its progress was synced with (`owner`). On first link, the confirmation counts every distinct row returned by `stateToRows`, including synced settings, activity from other devices and deletion markers. Even one such row requires consent before sync. An empty device skips the prompt. Cancelling leaves the device unlinked until the user tries Sync now.
+- **Interrupted uploads**. After consent, the phone records the account before sending anything. A lost connection leaves it linked to that account. A token refresh retries the same initial snapshot. Edits made during that transfer stay pending. If a batch returns a count different from its size, keep the local copy and sync again to merge any newer server records.
+- **Unreadable records**. An unreadable server row with the same key as a local record blocks sync before upload. The sign-out prompt warns of possible data loss. Keep the local copy and export a backup. Unrelated unknown rows are left alone.
+- **Another account on the same phone**: a linked device never syncs into another account. Signed in as someone else, the panel stays open even after a reload (`a.session && !linked(a)`) and offers **Erase this phone's progress…**, which removes `nihongo.v1` cleanly (`removeItem`, safe even under storage quota pressure) before pulling that account's progress down.
 - **Automatic syncs**: on open and on coming back to the app, at most every 15 minutes, and on leaving the app (`visibilitychange` to hidden) when something changed since the last sync (`dirty`, set on every save). Quiet: a failure is kept and shown in the panel ("Account · sync failed"); the next good sync clears it. **Sync now** runs one by hand.
 - A sync redraws only Today and Settings (`redrawHome`); on any other screen it only updates the header, so a running review or practice is never cut into. A redraw keeps typed text, ticked boxes and focus in the panel. A failed sync also puts a dot on the header's Settings button (`accountProblem()`).
 
 ## Erase, delete, export, sign out
 
-- **Sign out** first sends the latest progress up (on a linked device), tells the sign-in service (best effort), forgets the session, then offers to erase this phone's progress, saying whether the account has everything.
+- **Sign out** first tries to sync a linked device, tells the sign-in service, forgets the session and then offers to erase this phone's progress. If a sync failed or new edits arrived during sign-out, the prompt warns about losing local work.
 - **Delete my account…** confirms, calls the backend's `delete_my_account()` (public schema), which removes the person and every row they own in every app, then offers to erase this phone. The device stays linked to the deleted account's id, so kept progress can never sync to whoever signs in next.
-- **Reset progress** (Settings) clears progress on this phone but keeps the notebook; when linked it says the account keeps its copy and it comes back on the next sync.
+- **Reset progress** (Settings) clears progress on this phone and keeps the notebook. Only previously synced records can return on the next sync. Export before resetting to preserve unsynced progress.
 - **Export** is the existing Export backup.
 
 ## Not collected
@@ -65,3 +68,15 @@ Activity is counted **per device**: the device id lives under `nihongo.device` (
 Only the email address and the learner's own progress. No analytics, trackers or error reporting; the page loads no third-party code, and the CSP lets it call only its own origin and the configured project.
 
 [Back to Architecture](architecture.md)
+
+## Account changes in another tab
+
+A tab remembers the owner, signed-in user, reset marker and saved progress
+it last read or wrote. It checks them before each sync request and before
+saving a response or changing the account. Reload a stale tab after another
+tab saves progress, even when both tabs use the same account.
+An already submitted request can finish, but the stale tab cannot issue later
+batches or apply its result to the new account. The app records a new reset
+marker before removing progress and releases ownership only after removal
+succeeds. Blocked storage stops the switch. The device notebook remains
+separate from progress and is visible to anyone using this browser profile.

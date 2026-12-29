@@ -3,6 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { configured, sendCode, verifyCode, deleteAccount, cloudSync, applyRows, stateToRows, rowsToState, mergeRows, rowsToPush, rowId, countChanged, AccountError } from "../account.js";
+import { setAccountHooks, accountHTML, handleAccountSubmit, handleAccountAct, accountAutoSync } from "../account-view.js";
+import { ACCOUNT_URL } from "../account-config.js";
 import { accountConfigProblem } from "../scripts/account-rules.mjs";
 
 const CFG = { url: "https://abcdefghijklmnopqrst.supabase.co", key: "sb_publishable_testtesttest" };
@@ -240,4 +242,216 @@ test("pull pages through more than one answer", async () => {
   const { pulled, pushed } = await cloudSync(CFG, SESSION, blank(), DEV, b.fetchFn);
   assert.equal(pulled, 1500);
   assert.equal(pushed, 0);
+});
+
+test("account switching isolates synthetic Account A and Account B with zero cross-account leakage", async () => {
+  const prevStorageDesc = Object.getOwnPropertyDescriptor(globalThis, "localStorage");
+  const prevFetch = globalThis.fetch;
+  const prevConfirm = globalThis.confirm;
+  const addedNavigator = !("navigator" in globalThis);
+  if (addedNavigator) globalThis.navigator = { onLine: true };
+
+  const store = new Map();
+  let throwOnSet = false;
+  Object.defineProperty(globalThis, "localStorage", {
+    configurable: true,
+    writable: true,
+    value: {
+      getItem: (k) => (store.has(k) ? store.get(k) : null),
+      setItem: (k, v) => {
+        if (throwOnSet) throw new DOMException("Quota exceeded", "QuotaExceededError");
+        store.set(k, String(v));
+      },
+      removeItem: (k) => store.delete(k),
+    },
+  });
+
+  // Two isolated synthetic accounts behind the mocked configured origin.
+  const users = {
+    "learner-a@example.test": {
+      id: "synth-user-a",
+      email: "learner-a@example.test",
+      token: "synth-token-a",
+      rows: new Map([
+        [rowId("cards", "b1-01"), { store: "cards", key: "b1-01", data: card(T(2), { reps: 3 }), edited_at: new Date(T(2)).toISOString(), deleted: false }],
+        [rowId("catches", "101"), { store: "catches", key: "101", data: { id: 101, romaji: "alpha-word", english: "alpha", note: "only-a", day: "2026-12-02", inReview: false, at: T(2) }, edited_at: new Date(T(2)).toISOString(), deleted: false }],
+      ]),
+    },
+    "learner-b@example.test": {
+      id: "synth-user-b",
+      email: "learner-b@example.test",
+      token: "synth-token-b",
+      rows: new Map([
+        [rowId("cards", "b2-01"), { store: "cards", key: "b2-01", data: card(T(3), { reps: 4 }), edited_at: new Date(T(3)).toISOString(), deleted: false }],
+        [rowId("catches", "202"), { store: "catches", key: "202", data: { id: 202, romaji: "beta-word", english: "beta", note: "only-b", day: "2026-12-03", inReview: false, at: T(3) }, edited_at: new Date(T(3)).toISOString(), deleted: false }],
+      ]),
+    },
+  };
+  const byToken = new Map(Object.values(users).map((u) => [`Bearer ${u.token}`, u]));
+  const pushLog = [];
+  const configuredOrigin = new URL(ACCOUNT_URL).origin;
+
+  globalThis.fetch = async (url, init = {}) => {
+    const u = new URL(url);
+    assert.equal(u.origin, configuredOrigin, "test must only touch mocked configured origin");
+    const json = (status, body) => ({ ok: status < 400, status, text: async () => JSON.stringify(body), json: async () => body });
+    if (u.pathname === "/auth/v1/otp") return json(200, {});
+    if (u.pathname === "/auth/v1/verify") {
+      const body = JSON.parse(init.body);
+      const user = users[body.email];
+      assert.ok(user, `unexpected email ${body.email}`);
+      return json(200, { access_token: user.token, refresh_token: `ref-${user.id}`, expires_in: 3600, user: { id: user.id, email: user.email } });
+    }
+    if (u.pathname === "/auth/v1/logout") return { ok: true, status: 204, text: async () => "" };
+    const authUser = byToken.get(init.headers?.Authorization);
+    if (!authUser) return json(401, { message: "unauthorized" });
+    if (u.pathname === "/rest/v1/records") {
+      return json(200, structuredClone([...authUser.rows.values()]));
+    }
+    if (u.pathname === "/rest/v1/rpc/push") {
+      const pushed = JSON.parse(init.body).rows;
+      pushLog.push({ userId: authUser.id, rows: pushed });
+      for (const r of pushed) authUser.rows.set(rowId(r.store, r.key), structuredClone(r));
+      return json(200, pushed.length);
+    }
+    return json(404, { message: "not found" });
+  };
+
+  let appState = blank();
+  let clearCalls = 0;
+  let idleResolve = null;
+  const waitIdle = () => new Promise((resolve) => { idleResolve = resolve; });
+  setAccountHooks({
+    getState: () => appState,
+    setState: (next) => { appState = next; store.set("nihongo.v1", JSON.stringify(next)); },
+    clearState: () => { clearCalls++; appState = blank(); store.delete("nihongo.v1"); },
+    deviceId: () => DEV,
+    blank,
+    render: () => {
+      if (idleResolve && !/Working…/.test(accountHTML())) {
+        const done = idleResolve;
+        idleResolve = null;
+        done();
+      }
+    },
+  });
+
+  // Put a local-only notebook note in storage to verify it is never pushed to either account.
+  store.set("nihongo.notebook.v1", JSON.stringify([{ id: "nA", kind: "note", text: "Private browser note" }]));
+
+  const confirms = [];
+  globalThis.confirm = (msg) => {
+    if (/erase .*progress/i.test(msg)) assert.match(msg, /Notebook entries stay in this browser/);
+    assert.ok(confirms.length > 0, `unexpected confirm: ${msg}`);
+    return confirms.shift();
+  };
+
+  try {
+    // 1. Sign in synthetic Account A
+    let p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "email" }, elements: { email: { value: "learner-a@example.test" } } });
+    await p;
+    p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "code" }, elements: { code: { value: "123456" } } });
+    await p;
+
+    assert.ok(appState.cards["b1-01"], "Account A card loaded");
+    assert.equal(appState.catches[0].romaji, "alpha-word");
+    assert.equal(JSON.parse(store.get("nihongo.account")).owner, "synth-user-a");
+
+    // 2. Sign out of Account A WITHOUT erasing local progress
+    confirms.push(true, false);
+    p = waitIdle();
+    handleAccountAct("signout");
+    await p;
+    assert.equal(JSON.parse(store.get("nihongo.account")).owner, "synth-user-a");
+    assert.ok(appState.cards["b1-01"], "local copy kept until erased");
+
+    // 3. Sign in synthetic Account B while Account A's progress is still on the device
+    p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "email" }, elements: { email: { value: "learner-b@example.test" } } });
+    await p;
+    p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "code" }, elements: { code: { value: "654321" } } });
+    await p;
+
+    // Cross-account guard must refuse sync and keep Account B's cloud data clean
+    assert.equal(pushLog.filter((x) => x.userId === "synth-user-b").length, 0, "Account A data must never push to Account B");
+    assert.equal(users["learner-b@example.test"].rows.has(rowId("cards", "b1-01")), false);
+    assert.match(accountHTML(), /data-account="erase"/);
+
+    // Auto-sync must be a no-op when signed in as a non-owner account (clears in-memory note too -> simulates reload)
+    await accountAutoSync({ leaving: false });
+    assert.equal(pushLog.filter((x) => x.userId === "synth-user-b").length, 0);
+    // Regression check: Account panel stays open when signed in as a different user than owner, even with empty note
+    assert.match(accountHTML(), /<details class="card" id="account" open>/);
+
+    // 4. Erase this phone's progress for Account B (verify clearState runs and pulls ONLY Account B)
+    confirms.push(true);
+    p = waitIdle();
+    handleAccountAct("erase");
+    await p;
+
+    assert.equal(clearCalls, 1, "eraseLocal must invoke clearState");
+    assert.equal(JSON.parse(store.get("nihongo.account")).owner, "synth-user-b");
+    assert.equal(appState.cards["b1-01"], undefined, "Account A card must not leak into Account B state");
+    assert.ok(appState.cards["b2-01"], "Account B card loaded");
+    assert.deepEqual(appState.catches.map((c) => c.romaji), ["beta-word"]);
+    assert.equal(users["learner-b@example.test"].rows.has(rowId("cards", "b1-01")), false);
+    assert.equal(users["learner-b@example.test"].rows.has(rowId("catches", "101")), false);
+    for (const entry of pushLog) {
+      for (const row of entry.rows) {
+        assert.notEqual(row.store, "notebook", "notebook must never be pushed to cloud");
+      }
+    }
+
+    // 5. Sign out Account B WITH erase cleans local progress even if storage quota is tight
+    confirms.push(true, true);
+    p = waitIdle();
+    handleAccountAct("signout");
+    await p;
+    assert.equal(store.has("nihongo.v1"), false, "local progress key removed on sign-out erase");
+    assert.deepEqual(appState.cards, {});
+    assert.equal(JSON.parse(store.get("nihongo.account")).owner, undefined);
+
+    // 6. Stale-tab cross-account isolation:
+    // Tab 1 holds Account A's state in memory while Tab 2 erases A and links Account B in shared localStorage.
+    p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "email" }, elements: { email: { value: "learner-a@example.test" } } });
+    await p;
+    p = waitIdle();
+    handleAccountSubmit({ dataset: { accountForm: "code" }, elements: { code: { value: "123456" } } });
+    await p;
+    assert.ok(appState.cards["b1-01"], "Tab 1 holds Account A progress in memory");
+
+    const pushesBeforeStale = pushLog.filter((x) => x.userId === "synth-user-b").length;
+    // Simulate Tab 2 erasing A (new era) and linking Account B in shared localStorage.
+    store.delete("nihongo.v1");
+    store.set("nihongo.account", JSON.stringify({
+      session: { accessToken: "synth-token-b", refreshToken: "ref-synth-user-b", expiresAt: Date.now() + 3600e3, user: { id: "synth-user-b", email: "learner-b@example.test" } },
+      owner: "synth-user-b",
+      era: "tab2-erase-era",
+      dirty: true,
+    }));
+
+    // Stale Tab 1 automatic sync and manual sync must NOT upload Account A's in-memory progress to Account B.
+    await accountAutoSync({ leaving: false });
+    await accountAutoSync({ leaving: true });
+    assert.equal(pushLog.filter((x) => x.userId === "synth-user-b").length, pushesBeforeStale, "stale tab auto-sync must never upload A progress to B");
+    assert.equal(users["learner-b@example.test"].rows.has(rowId("cards", "b1-01")), false);
+    assert.match(accountHTML(), /Another tab changed accounts/);
+    assert.doesNotMatch(accountHTML(), /data-account="sync"/);
+
+    p = waitIdle();
+    handleAccountAct("sync");
+    await p;
+    assert.equal(pushLog.filter((x) => x.userId === "synth-user-b").length, pushesBeforeStale, "stale tab manual sync must also refuse upload");
+    assert.equal(users["learner-b@example.test"].rows.has(rowId("cards", "b1-01")), false);
+  } finally {
+    if (prevStorageDesc) Object.defineProperty(globalThis, "localStorage", prevStorageDesc);
+    else delete globalThis.localStorage;
+    globalThis.fetch = prevFetch;
+    globalThis.confirm = prevConfirm;
+    if (addedNavigator) delete globalThis.navigator;
+  }
 });

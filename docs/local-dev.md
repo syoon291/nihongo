@@ -33,7 +33,16 @@ To try it on a phone, serve on your machine and open the machine's LAN address f
 
 The fast check (`stacks` in `.claude/test-manifest.json`) confirms that the app's modules (including `notebook.js` and `walk.js`) and `sw.js` parse, that `content.json` is well formed (every batch has `id`, `title`, `can` and `icon`; every item has `id`, `romaji`, `english`, `ja`; ids unique; `list` is `speak` or `listen`), that every file the service worker precaches exists, that every module the app imports is precached, that the Pages workflow's site copy step includes each of them, and the account rules ([accounts.md](accounts.md#turned-on-by-config)). The `unit` stack runs `tests/` with Node's built-in test runner, no packages: the sync against a mocked backend, lesson lookups and tutor reply matching (`tests/notebook.test.mjs`), the daily session rules and the content rules (kana-only `ja`, `words` notes as word = meaning), backup validation, the service worker and the colour contrast. Run both after any change; CI (`.github/workflows/pages.yml`, Node 20, which has no `navigator` global: a test that needs one stubs it) runs them on every pull request, so the manifest marks both stacks `"ci": "pr"`.
 
-There are no UI tests. A change to what a section shows needs a look in a browser.
+There are no UI tests in CI. For local browser verification across `320×568` and `390×844` (light/dark), `scripts/mobile-regression.mjs` runs headless Chromium checks covering notebook create/edit/reload persistence, `localStorage` quota failure and recovery, network-isolated offline reload via `sw.js`, and synthetic account switching with a mocked Supabase origin (`PLAYWRIGHT_MODULE` and optional `PHONE_QA_MODULE` env vars; any screenshots/reports write only to an OS temp directory). A change to what a section shows still benefits from a quick look on a real phone, especially for iPhone Safari and audio playback.
+
+Use an installed Playwright package or pass its absolute path. The optional
+`PHONE_QA_MODULE` points to the local phone QA runner for the viewport matrix.
+The account checks use disposable profiles. Switching accounts preserves
+the browser's notebook and a second profile receives no notebook entries.
+
+```sh
+PLAYWRIGHT_MODULE=/path/to/node_modules/playwright node scripts/mobile-regression.mjs
+```
 
 ## Gotchas
 

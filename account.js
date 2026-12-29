@@ -15,6 +15,8 @@
 // - Tokens are passed in by the caller and only ever go into headers: never a
 //   URL, a message or a log.
 
+import { validDeletion, validTest } from "./backup.js";
+
 const TIMEOUT_MS = 30000;
 const PAGE = 1000;      // the backend's max rows per answer
 const PUSH_BATCH = 500; // nihongo.push takes at most 1000 rows a call
@@ -182,15 +184,16 @@ const isDay = (v) => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
 // app's store) is left out of the progress and never uploaded over.
 function usable(r) {
   if (!r || !STORES.includes(r.store) || typeof r.key !== "string" || !r.key) return false;
+  if (typeof r.deleted !== "boolean" || typeof r.edited_at !== "string" || !Number.isFinite(Date.parse(r.edited_at))) return false;
   if (r.key.split("/").some((part) => UNSAFE_KEYS.has(part))) return false;
-  if (r.deleted) return true;
+  if (r.deleted) return validDeletion(r.store, r.key);
   const d = r.data;
   if (!isObj(d)) return false;
   if (r.store === "cards") return isDay(d.due);
   if (r.store === "catches") return Number.isFinite(d.id) && String(d.id) === r.key && typeof d.romaji === "string";
-  if (r.store === "used") return typeof d.id === "string" && isDay(d.day);
-  if (r.store === "tests") return Number.isFinite(d.id) && String(d.id) === r.key && isDay(d.day) && Array.isArray(d.answers);
-  if (r.store === "activity") return r.key.lastIndexOf("/") > 0;
+  if (r.store === "used") return typeof d.id === "string" && d.key === r.key && isDay(d.day);
+  if (r.store === "tests") return validTest(d) && String(d.id) === r.key;
+  if (r.store === "activity") return r.key.lastIndexOf("/") > 0 && isDay(r.key.slice(r.key.lastIndexOf("/") + 1));
   return r.key === "settings";
 }
 
@@ -284,8 +287,12 @@ export async function pullRows(cfg, session, fetchFn = fetch) {
 export async function pushRows(cfg, session, rows, fetchFn = fetch) {
   let written = 0;
   for (let i = 0; i < rows.length; i += PUSH_BATCH) {
-    const n = await call(cfg, fetchFn, "/rest/v1/rpc/push", { method: "POST", token: session.accessToken, profile: SCHEMA, body: { rows: rows.slice(i, i + PUSH_BATCH) } });
-    written += Number(n) || 0;
+    const batch = rows.slice(i, i + PUSH_BATCH);
+    const n = await call(cfg, fetchFn, "/rest/v1/rpc/push", { method: "POST", token: session.accessToken, profile: SCHEMA, body: { rows: batch } });
+    // Another device can have saved a newer version since the pull. The
+    // next sync must merge that version before reporting success here.
+    if (n !== batch.length) throw new AccountError("Some progress could not be confirmed. Keep this copy and sync again.");
+    written += n;
   }
   return written;
 }
@@ -296,7 +303,15 @@ export async function pushRows(cfg, session, rows, fetchFn = fetch) {
 export async function cloudSync(cfg, session, state, deviceId, fetchFn = fetch) {
   const pulled = await pullRows(cfg, session, fetchFn);
   const remote = new Map(pulled.map((r) => [rowId(r.store, r.key), r]));
-  const merged = mergeRows(stateToRows(state, deviceId), remote);
+  const local = stateToRows(state, deviceId);
+  // Unknown rows without a local counterpart can be ignored. A collision
+  // would silently prevent a local change from ever reaching the account.
+  for (const [id, row] of remote) {
+    if (local.has(id) && !usable(row)) {
+      throw new AccountError("An account record could not be read. Keep this phone’s progress and export a backup before erasing anything.");
+    }
+  }
+  const merged = mergeRows(local, remote);
   const push = rowsToPush(merged, remote);
   const written = push.length ? await pushRows(cfg, session, push, fetchFn) : 0;
   return { rows: merged, pulled: pulled.length, pushed: push.length, written };

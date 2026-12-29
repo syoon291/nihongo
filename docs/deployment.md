@@ -22,7 +22,7 @@ A new file the app loads must be added to that copy step. The fast check fails w
 
 An installed app picks up new code and [phrases](frontend.md#content) the next time it opens online. Ordinary changes need no cache version bump. The service worker (`sw.js`) precaches the shell on install and handles only GET requests within its registration scope. It tries the network first, revalidates with `no-cache` and saves only 200 responses.
 
-GitHub Pages projects on the same origin share CacheStorage. This worker reads and writes only `nihongo-v15`. On activation it deletes only earlier numbered `nihongo-vN` shells. It leaves newer versions, similarly named caches and other apps’ files alone.
+GitHub Pages projects on the same origin share CacheStorage. This worker reads and writes only `nihongo-v16`. On activation it deletes only earlier numbered `nihongo-vN` shells. It leaves newer versions, similarly named caches and other apps’ files alone.
 
 If the network fails or takes longer than 2.5 seconds, the worker looks up the requested URL in its own cache, ignoring the query string. Only a navigation miss can fall back to that cache’s `index.html`.
 

@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached on install; content.json is
 // refreshed from the network when online and served from cache when not.
-const CACHE_VERSION = 15;
+const CACHE_VERSION = 16;
 const CACHE = `nihongo-v${CACHE_VERSION}`;
 const FETCH_TIMEOUT_MS = 2500;
 const SHELL = ["./", "index.html", "styles.css", "app.js", "notebook.js", "walk.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js", "content.json", "manifest.webmanifest", "icons/icon.svg", "icons/icon-180.png", "icons/icon-192.png", "icons/icon-512.png"];
