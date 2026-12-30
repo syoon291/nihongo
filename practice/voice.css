@@ -1,0 +1,71 @@
+main { max-width: 760px; }
+.intro { padding: clamp(18px,3vw,32px) 0 12px; }
+.intro .back { font-size: .96rem; }
+#trial .round-progress { gap: .8rem; }
+#trial .round-progress progress { height: .65rem; }
+#trial .press { border-radius: 16px; }
+#listening .transport { display: inline-flex; align-items: center; gap: .55rem; }
+#listening .transport::before {
+  content: ""; width: 0; height: 0; border-block: .36rem solid transparent; border-left: .55rem solid currentColor;
+}
+#listening button[data-playing] .transport::before { border: 0; width: .65rem; height: .65rem; background: currentColor; }
+#listening button[data-playing] { border-color: var(--accent); background: var(--accent-soft); }
+#listening button[data-played]:not([data-playing]) .transport { color: var(--good); }
+.intro p, #packs p { margin: .75em 0; color: var(--muted); max-width: 60ch; }
+#notice:not(:empty), #storage:not(:empty) { padding: 12px; background: var(--accent-soft); border-radius: 10px; margin-bottom: 16px; }
+nav, .round-progress, .speed, .row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+nav, .round-progress, .speed { justify-content: space-between; }
+.round-progress { font: .875rem var(--mono); margin-bottom: 14px; }
+progress { flex: 1; height: .6rem; min-width: 4rem; accent-color: var(--good); }
+.press { border: 1px solid var(--line); border-radius: 20px; background: var(--surface); padding: clamp(14px, 3vw, 30px); }
+.phrase { text-align: center; padding: 1rem 0 1.5rem; }
+.phrase h2 { font-size: clamp(1.8rem, 5.5vw, 3.2rem); text-wrap: balance; }
+.phrase p { color: var(--muted); margin-top: .5rem; }
+#listening { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px; }
+#listening button { flex-direction: column; padding: 15px 6px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); }
+.take { display: grid; place-items: center; width: 3.8rem; height: 3.8rem; border-radius: 100%; outline: 1px solid var(--line); outline-offset: 4px; background: var(--ink); color: var(--bg); font: 1.9rem var(--round); }
+.transport { margin-top: .5rem; font-size: .96rem; }
+#listening button[data-playing] .take { background: var(--accent); color: var(--accent-ink); }
+#listening button[data-played] { border-color: var(--good); }
+.speed { color: var(--muted); margin: 6px 0 18px; font-size: .9rem; gap: 4px; }
+.speed label { display: flex; gap: .5em; min-height: 44px; align-items: center; }
+fieldset { padding: 0; border: none; min-width: 0; }
+legend, .note { font-weight: 600; padding: 0; }
+.row { margin: .6rem 0 1.1rem; }
+#choices button { flex: 1 1 auto; }
+.pronunciation { border-top: 1px solid var(--line); padding-top: .75rem; }
+#flag-tip { flex: 2 1 16rem; font-size: .92rem; color: var(--muted); }
+#choices [aria-pressed=true] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.note span, .note textarea { font-weight: normal; }
+.note textarea { display: block; width: 100%; margin-top: 6px; }
+nav { margin-top: 16px; }
+nav button { flex: 1; }
+#packs { border-top: 1px solid var(--line); margin-top: 24px; padding-top: 8px; }
+summary { color: var(--accent); padding: .7rem 0; font-weight: 600; }
+#file { margin: 6px 0; display: block; width: 100%; }
+#packs #pack-error { color: var(--accent); scroll-margin-block: 1rem; }
+#pack-error:empty { display: none; }
+#result, #details article { padding: 1rem 0; border-bottom: 1px solid var(--line); }
+#result p, #details p { margin-top: .5rem; }
+#details p { color: var(--muted); white-space: pre-line; }
+.intro p { margin-bottom: 0; }
+#pair { width: 100%; margin-top: .9rem; }
+#details .row { margin-bottom: 0; }
+#details .row button { flex: 1 1 10rem; }
+#details button[data-playing] { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+#details article[data-flagged] h3 { color: var(--accent); }
+#replay-status { color: var(--muted); }
+@media screen and (max-width: 600px) {
+  .intro { padding: 1rem 0 .5rem; }
+  .intro p { margin: .45rem 0 .12rem; font-size: .95rem; line-height: 1.4; }
+  .round-progress { margin-bottom: .65rem; }
+  .phrase { padding: .5rem 0 1rem; }
+  .phrase p { margin-top: .35rem; }
+  #listening { gap: .7rem; }
+  #listening button { padding-block: .86rem .55rem; gap: .3rem; }
+  .take { width: 2.9rem; height: 2.9rem; font-size: 1.55rem; }
+  #pair { margin-top: .7rem; }
+  .speed { margin-block: .25rem .6rem; }
+  #choices .row { gap: .45rem; }
+  #choices button { padding-inline: .5rem; }
+}

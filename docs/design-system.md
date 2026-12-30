@@ -21,16 +21,17 @@ Warm paper and ink with a single red accent, built for one-handed use on a phone
 | `--good` | Success: "in review" / "used" tags, the "your turn" state in shadowing, a milestone just reached (`.won`) |
 | `--warn` | Reserved for warnings; defined in both schemes but not used by any component yet |
 
-Dark mode follows the system (`prefers-color-scheme: dark`), redefining the same tokens. `index.html` sets a matching `theme-color` for each scheme, and `manifest.webmanifest` uses the light background.
+On screen, dark mode follows the system (`prefers-color-scheme: dark`), redefining the same tokens. `index.html` sets a matching `theme-color` for each scheme, and `manifest.webmanifest` uses the light background.
 
 Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surfaces, `--tabs-h` for the bottom bar height (safe-area insets are added on top).
 
 ## Components
 
 - **Card** (`.card`), with `.flash` for the big study card (romaji large, English under it, a hint line) and `.empty` for end-of-session and empty states.
-- **Buttons** (`.btn`): `.primary`, `.ghost`, `.sm`, `.block` (full width), `.big` (58px: Start, Next); `aria-pressed=true` gives any button the pressed look (the anchor picker). Grade rows (`.grades`) are an equal-width grid; `.grades.two` is the Missed it / Got it pair.
+- **Buttons** (`.btn`): `.primary`, `.ghost`, `.sm` (44px minimum height), `.block` (full width), `.big` (58px: Start, Next); `aria-pressed=true` gives any button the pressed look (the anchor picker). Grade rows (`.grades`) are an equal-width grid; `.grades.two` is the Missed it / Got it pair.
 - **Play button** (`.play`): the round audio control on study cards. Real life uses the small variant for each restaurant line, with the spoken phrase in its accessible name.
 - **Study sheet** (`dialog.study-sheet`): Notebook and Hands-free open from the bottom on phones and centre from 600px up. The sticky heading keeps Close in reach while the sheet scrolls. Notebook marks the source phrase with an accent rule (`.phrase-ref`), wraps word buttons onto new lines (`.word-picks`), shows **Open only** as a pressed filter, and styles storage/validation errors on `[role=status].bad` with `--accent`.
+- **Phrase wall** (`.wall`) pairs an accent prompt label with a green (`--good`) reply label. Print shows only `.wall-paper` in the light palette, with two portrait columns and dashed lines for blank replies.
 - **Restaurant exchange** (`details.card.restaurant`): a summary at least 44px tall opens an ordered list. Each row pairs a muted, numbered cue with the romaji and English, so the learner can choose a response without starting a timed exercise.
 - **Answer choices** (`.choices`): a stacked grid of `.btn`s for listening practice; after a pick they are disabled, the right one marked `.right` (`--good`), a wrong pick `.wrong` (`--accent`), the rest dimmed.
 - **Lists** (`.list`, `.batch-btn`) with a trailing `.tag` (`.good` variant).
@@ -46,7 +47,7 @@ Shape and depth: `--radius` for cards and buttons, `--shadow` for raised surface
 
 ## Focus
 
-Keyboard focus shows one ring everywhere: a 3px outline in `--accent` at 55%, offset 2px, on `:focus-visible` only, so a mouse or touch never draws it. Never remove an outline without a `:focus-visible` style in its place. The view (`main`, `tabindex="-1"`) takes focus when clicked: `main:focus:not(:focus-visible)` keeps that ring hidden for the mouse, and `main:focus-visible` gets the same ring.
+Ready-made PDF links use a solid accent outline. Standard controls use a 3px outline in `--accent` at 55%, offset 2px, on `:focus-visible` only, so a mouse or touch never draws it. Never remove an outline without a `:focus-visible` style in its place. The view (`main`, `tabindex="-1"`) takes focus when clicked: `main:focus:not(:focus-visible)` keeps that ring hidden for the mouse, and `main:focus-visible` gets the same ring.
 
 ## Icons
 

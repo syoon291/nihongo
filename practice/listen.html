@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src data: blob: 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../icons/icon.svg">
+  <title>Listening room · Nihongo Ears</title>
+  <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16130f" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="voice.css">
+  <script type="module" src="voice.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="back" href="../#practice">← Practice</a>
+    <a class="back" href="speak.html">One more turn →</a>
+  </header>
+  <main>
+    <header class="intro">
+      <h1>Listening room</h1>
+      <p>Which voice sounds more natural? Listen to both takes before you choose. The order changes as you go.</p>
+    </header>
+    <p id="notice" role="status">Loading the recordings…</p>
+    <p id="storage" role="status"></p>
+    <section id="trial" hidden aria-label="Compare recordings">
+      <div class="round-progress"><label for="progress" id="count"></label><progress id="progress"></progress></div>
+      <div class="press">
+        <div class="phrase">
+          <h2 id="phrase" tabindex="-1" lang="ja-Latn"></h2>
+          <p id="meaning"></p>
+        </div>
+        <div id="listening">
+          <button id="a" type="button"><span class="take">A</span><span class="transport">Play A</span></button>
+          <button id="b" type="button"><span class="take">B</span><span class="transport">Play B</span></button>
+        </div>
+        <button id="pair" type="button" class="primary">Play A then B</button>
+        <div class="speed"><label><input type="checkbox" id="slow"> Slow to 80%</label><span id="heard" role="status"></span></div>
+        <fieldset id="choices">
+          <legend>Which sounds more natural?</legend>
+          <div class="row">
+            <button data-pick="0">Prefer A</button>
+            <button data-pick="1">Prefer B</button>
+            <button data-pick="tie">No preference</button>
+          </div>
+          <div class="row pronunciation">
+            <button data-pick="review" aria-describedby="flag-tip">Check pronunciation</button>
+            <span id="flag-tip">Flag a reading with or without choosing a favourite. Press again to clear.</span>
+          </div>
+        </fieldset>
+        <label class="note">Listening note <span>(optional, visible to others using this browser profile)</span>
+          <textarea id="note" autocomplete="off" rows="4" maxlength="600" placeholder="A pause, an unclear vowel, a change of tone…"></textarea>
+        </label>
+      </div>
+      <nav aria-label="Phrases"><button id="prev">Previous</button><button id="next" class="primary">Next phrase</button></nav>
+    </section>
+    <section id="summary" hidden>
+      <h2 tabindex="-1" id="heading">Your listening results</h2>
+      <div id="result"></div>
+      <div class="row"><button id="save" class="primary">Save listening report</button><button id="listen">Review takes</button><button id="reset">New round</button></div>
+      <div class="speed">
+        <label><input type="checkbox" id="flagged"> Only flagged readings</label>
+        <label><input type="checkbox" id="review-slow"> Slow to 80%</label>
+      </div>
+      <p id="replay-status" role="status"></p>
+      <div id="details"></div>
+    </section>
+    <details id="packs">
+      <summary>Load another recording pack</summary>
+      <p>Choose a JSON file created by the offline voice trial. Each file pairs course recordings with a new reading. Your choices stay in this browser and never change course audio.</p>
+      <label>Listening pack <input id="file" type="file" accept=".json,application/json" aria-describedby="pack-error"></label>
+      <p role="alert" id="pack-error" tabindex="-1"></p>
+    </details>
+    <noscript>Open this page with JavaScript enabled to compare audio.</noscript>
+  </main>
+</body>
+</html>

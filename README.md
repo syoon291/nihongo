@@ -1,23 +1,25 @@
 # Nihongo Ears
 
-A personal Japanese **speaking and listening** trainer: romaji only, audio first, built for a phone. It lives at https://syoon291.github.io/nihongo/ ("Add to Home Screen" installs it; it works offline after the first visit).
+Practise what to say after someone answers you in Japanese. [Open Nihongo Ears](https://syoon291.github.io/nihongo/) on your phone, listen first and use romaji when you need a hint.
 
 ## What it does
 
-- One tap starts a short daily session: a few due reviews and new phrases, heard and said out loud, scheduled with spaced repetition.
-- Keep a forgiving streak (one phrase keeps the day, one rest day a week is free) and see "You can ..." milestones as each batch becomes solid.
-- Get one real-life mission a day: a phrase to use on a person, logged in a tap. Catch words you hear in the wild to review later.
-- Practise a restaurant exchange one line at a time, rehearse quick replies at the counter, or reach for a fallback phrase when you get stuck.
-- Check your level and practise with lessons, shadowing, listening quizzes and recall without answer choices.
-- Keep progress on your device first, with export and import for backup. An optional, invite-only account (email-code sign-in) syncs it across your devices; the voice setting stays per device.
+- Start a short daily session with spaced reviews and new phrases. Track your streak and try a phrase in real life.
+- Rehearse a conversation in **One more turn**. Change one detail, answer aloud and retry the turns you missed.
+- Compare two recordings blind in **Listening room** and save a private report on your device.
+- Choose exchanges for a **Phrase wall**. Practise by ear or print a sheet with the replies shown or left blank.
+- Check your level, shadow lessons hands-free and save questions in a device-only notebook.
+- Back up course progress or sync it across devices with an optional invite-only account.
 
 ## Surfaces and stack
 
-- **Web app (PWA)**: plain HTML, CSS and JavaScript, recorded phrases with the browser's Japanese voice as a fallback, `localStorage` for progress, a service worker for offline use. No build step. The optional account syncs progress through the owner's Supabase project. Hosted on GitHub Pages; node unit tests in `tests/` run in CI.
+- **Phone and desktop web app** — Installable HTML, CSS and JavaScript on GitHub Pages, with MP3s, Web Speech, localStorage, a service worker and optional Supabase sync.
+- **Printable sheets** — Browser print styles and ready-made A4 and US Letter PDFs.
 
 ## Next
 
-- [Architecture](docs/architecture.md): how it is built, and the index of every doc
-- [Local development](docs/local-dev.md): running and checking it locally
-- [Accounts](docs/accounts.md): sign-in and progress sync
-- [Deployment](docs/deployment.md): how a change reaches the live site and installed apps
+- [Architecture and documentation index](docs/architecture.md)
+- [Local development](docs/local-dev.md)
+- [Local voice comparison](docs/voice-trial.md)
+- [Accounts](docs/accounts.md)
+- [Deployment](docs/deployment.md)

@@ -58,7 +58,8 @@ EXPRESSIVE = {
 async def gen_one(sem: asyncio.Semaphore, item: dict, overwrite: bool) -> tuple[str, int]:
     iid = item["id"]
     out_mp3 = AUDIO_DIR / f"{iid}.mp3"
-    if out_mp3.exists() and not overwrite:
+    # These lesson masters use a different voice. Never replace them with the batch synthesizer.
+    if out_mp3.exists() and (not overwrite or item["id"] in {"b1-04", "b30-02", "rx-01", "rx-02"}):
         return iid, out_mp3.stat().st_size
 
     voice = MALE_VOICE if item.get("voice") == "keita" else DEFAULT_VOICE

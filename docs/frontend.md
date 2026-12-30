@@ -7,6 +7,13 @@ owns:
   - reflex.js
   - notebook.js
   - walk.js
+  - wall.js
+  - practice/**
+  - print/**
+  - audio/**
+  - tests/practice*.test.mjs
+  - tests/voice*.test.mjs
+  - tests/wall.test.mjs
   - tests/notebook.test.mjs
   - tests/reflex.test.mjs
   - content.json
@@ -18,7 +25,7 @@ status: current
 
 # Frontend
 
-The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). There are no URL routes: the bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice, the word list) keep that tab lit. Settings is its own screen, opened from the header button.
+The app is `app.js` (state, audio, views, events), rendered into the one `<main id="view">` element of `index.html`, with the daily-session rules in the pure module `daily.js` and the state defaults and backup validation in `backup.js` (both unit-tested). The bottom bar switches between three tabs, and each re-renders the view from current state. Screens opened from a tab (the daily session, Review, Shadowing, listening practice, the word list) keep that tab lit. Settings is its own screen, opened from the header button.
 
 A running session is full-screen: `go()`/`render()` set `body.immersive` (header and tabs hidden) for the daily session and for a batch lesson, Shadowing or listening practice once its queue is running. Only screens with their own exit are immersive, so full Review keeps its tabs. After every `go()` except the first load, focus moves to `main`. A redraw of the same screen (a sync landing, a logged use) keeps open panels, typed text, checkbox state and focus in the Account panel and the word search.
 
@@ -28,7 +35,7 @@ A running session is full-screen: `go()`/`render()` set `body.immersive` (header
 |-----|--------------|
 | Today (`home`) | An illustrated hero (inline SVG scene, morning, day or night by the hour via `dayPart`) with the greeting and one line of encouragement, a progress ring toward the 8-card full day, one **Start** button that becomes Keep going / One more round, and the chosen anchor under it. Below: the real-life mission, a "This week" row of seven day dots (full day, practised, rest day, none), and the next "You can ..." milestone with a progress bar and a collapsed list of those already reached. No due count or backlog number is shown anywhere on this tab or the tab bar, on purpose |
 | Practice (`learn`) | Extra practice, never required. A hub of mode tiles ([Notebook and Hands-free](#notebook-and-hands-free), Blind Ear, Konbini Reflex, Level test, Review for everything due, Shadowing, Listening practice on up to 15 learned listen words and needing at least 2, and Word list), then the lesson rows: one per batch with its `icon` tile, a speak/listen label, a progress bar and Start / Go on / done (listen batches also have a Quiz button). Inside a batch: each new card plays its audio, the learner says it twice, then adds it to review or skips. A finished batch can be browsed again without adding cards |
-| Real life (`life`) | Bailout lines, the [restaurant exchange](#restaurant-practice), Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
+| Real life (`life`) | [Phrase wall](#phrase-wall), bailout lines, the [restaurant exchange](#restaurant-practice), Word catcher (romaji guess, optional meaning and note; can be added to review), "Used it today" list of learned speak phrases with an optional note, and a recent-use log |
 
 Screens reached from the tabs:
 
@@ -53,6 +60,25 @@ Unmatched questions stay open. Use **Open only** to find them without scrolling 
 Everyone using this site in the same browser profile shares one notebook, stored under `nihongo.notebook.v1`, outside account sync and progress backups. Resetting progress leaves them in place. Delete individual entries in Notebook; clearing site data loses the notebook.
 
 Practice → Hands-free (`walk.js`) plays a lesson’s recordings in order with a pause to repeat each line. Keep the screen open and choose headphones or glasses through the phone’s audio output. Ask / note pauses playback. Unavailable recordings pause the lesson for retry rather than switching to speech synthesis. Listening here does not grade cards or change progress.
+
+### Conversation and listening
+
+Open `#practice` for two standalone pages. Both return to Practice and work without an account. Their localStorage records stay out of daily grades, progress backups and account sync.
+
+- **One more turn** (`practice/speak.html`). Listen to a conversation, change one detail and say a reply before revealing an example. Mark whether you met the goal and retry missed turns. The browser keeps the session under `nihongo.conversations.v1`.
+- **Listening room** (`practice/listen.html`). Compare two takes blind using the bundled `practice/recordings.json` or [a local pack](voice-trial.md). Pick a take, mark a tie or flag a prompt for review. Choices and notes stay in this browser under a pack-specific `nihongo.listening.v1.` key. The downloaded `listening-report.json` includes notes. Keep it private.
+
+Before saving, `practice/storage.js` checks the stored value against the last one this tab read or wrote. If another tab changes a round, copy any unsaved notes and reload. Clearing practice data dismisses open rounds, including when returning with Back. People sharing a browser profile can see its saved notes. Course reset leaves these records in place. **Settings → Clear scene marks and listening data** asks for confirmation before deleting scene marks, scene settings and all packs’ choices and notes in this browser. The course, notebook and downloaded reports remain.
+
+### Phrase wall
+
+Open `#wall` or bookmark a specific situation, such as `#wall/asking-for-help`. Selecting a situation updates the address without adding history for each tap. A bookmark starts with all available exchanges selected. Replay position and answers stay out of the address. Leaving the wall clears the fragment.
+
+Real life → **Phrase wall** opens four situations. Pick a situation and check the exchanges you want to take with you. Each pair keeps a line you might hear with one possible reply. Play either side on the sheet, or use **Try by ear** to hear only the prompt and try answering from the English cue. **Show what they said** gives just the prompt. **Hear a reply** plays and reveals an example answer. Finish or exit to return to your selections.
+
+**Ready-made PDFs** links to full Study and Recall sheets in A4 and Letter under `print/`. For just the checked exchanges, **Print / PDF** opens the browser print dialog. Choose portrait A4 or US Letter. The printed page keeps the two speakers in separate columns so you can cover the replies. **Leave replies blank on paper** replaces the reply romaji with a writing line and keeps the English cue. The page includes space to add a follow-up by hand.
+
+`wall.js` resolves fixed IDs against lesson items and counter drills, skipping incomplete pairs from older caches. It never reads the learner’s catches or notebook. Selection lives in the current screen session, and listening uses the [usual recordings and voice fallback](#audio). If both playback methods fail, the message appears beside the affected control and is announced to screen readers. Play again to retry. Nothing is graded, saved or synced.
 
 ### Restaurant practice
 
@@ -130,6 +156,8 @@ Romaji conventions in the content: vowels are always *a i u e o*; a doubled cons
 `speak()` stops the previous sound and, in automatic voice mode, tries the supplied recording or `audio/<id>.mp3` for a library item. When playback fails or a learner has selected a device voice, `speakSynth()` uses `speechSynthesis` with `lang = ja-JP`. Voice choice: the one picked in Settings, else the first Japanese voice whose name suggests quality (premium, enhanced, Kyoko, O-ren, Google), else any Japanese voice. Speed comes from Settings (slow 0.7, natural 0.9, fast 1). iOS Safari sometimes never fires the end event, so each utterance also resolves after a timeout estimated from its length. Caught words have no `ja` and therefore no audio.
 
 On iPhone a better voice comes from Settings → Accessibility → Spoken Content → Voices → Japanese; the app's Settings panel says so when it finds no Japanese voice.
+
+The batch generator (`scripts/generate-audio.py`) preserves existing masters for `b1-04`, `b30-02`, `rx-01` and `rx-02` even when overwriting other clips.
 
 ## Backup
 

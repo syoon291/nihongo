@@ -2,7 +2,9 @@
 // Progress lives in this browser (localStorage). Signing in to an account
 // (account-view.js) also keeps a copy there, synced record by record.
 import { setAccountHooks, accountsOn, accountProblem, accountStale, resetLocalProgress, accountHTML, handleAccountAct, handleAccountSubmit, markDirty, resetNote, accountAutoSync, isSignInHash, acceptSignInLink } from "./account-view.js";
+import { clearPractice } from "./practice/storage.js";
 import { openWalk } from "./walk.js";
+import { createWall, wallStep, wallHTML, isWallLink, wallLink } from "./wall.js";
 import { openNotebook } from "./notebook.js";
 import { blank, normalize, validateBackup } from "./backup.js";
 import { dayKey, addDays, shuffle, schedule as scheduleOn, newCard as newCardOn, streakInfo, buildSession, choicesFor, milestones, missionFor, GOAL } from "./daily.js";
@@ -109,7 +111,9 @@ function itemOf(id) {
 // ------------------------------------------------------------------ audio
 let jaVoice = null;
 let currentAudio = null;
+let playbackId = 0;
 function stopAudio() {
+  playbackId++;
   if (currentAudio) {
     try { currentAudio.pause(); currentAudio.currentTime = 0; } catch {}
     currentAudio = null;
@@ -170,7 +174,9 @@ async function speak(item, { rate } = {}) {
   const useRecorded = !state.settings.voice && (item.audio || (item.id && items.has(item.id)));
   if (useRecorded) {
     const src = item.audio || `audio/${item.id}.mp3`;
+    const request = playbackId;
     if (await playRecorded(src, playbackRate)) return true;
+    if (request !== playbackId) return false; // An interrupted clip must not start a late fallback.
   }
   return speakSynth(item, playbackRate);
 }
@@ -229,13 +235,14 @@ function updateChrome() {
 let tab = "home";
 let session = null; // per-tab transient state
 // Screens opened from another tab keep that tab lit.
-const TAB_OF = { daily: "home", review: "learn", speak: "learn", practice: "learn", blind: "learn", reflex: "learn", words: "learn", test: "learn" };
+const TAB_OF = { daily: "home", wall: "life", review: "learn", speak: "learn", practice: "learn", blind: "learn", reflex: "learn", words: "learn", test: "learn" };
 function go(next, opts = {}) {
   stopAudio();
   clearTimeout(speakTimer);
   clearTimeout(dailyTimer);
   clearTimeout(reflexTimer);
   tab = next; session = opts.session ?? null;
+  if (tab === "wall" || isWallLink(location.hash) || location.hash === "#practice") updateWallLink();
   for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.tab === (TAB_OF[tab] || tab) ? "page" : "false");
   const first = renderedTab === null;
   const switched = !first && renderedTab !== tab;
@@ -257,9 +264,10 @@ function go(next, opts = {}) {
 let renderedTab = null;
 function render() {
   updateChrome();
-  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, practice: viewPractice, blind: viewBlind, reflex: viewReflex, words: viewWords, test: viewTest, settings: viewSettings };
+  const views = { home: viewHome, daily: viewDaily, learn: viewLearn, review: viewReview, speak: viewSpeak, life: viewLife, wall: () => wallHTML(session, esc, PLAY), practice: viewPractice, blind: viewBlind, reflex: viewReflex, words: viewWords, test: viewTest, settings: viewSettings };
+  document.body.classList.toggle("wall-open", tab === "wall");
   // A running session takes the whole screen: no header, no tabs. Only screens with their own way out.
-  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice", "blind", "reflex"].includes(tab) && !!session?.queue) || (tab === "test" && session?.stage === "run"));
+  document.body.classList.toggle("immersive", tab === "daily" || (["learn", "speak", "practice", "blind", "reflex", "wall"].includes(tab) && !!session?.queue) || (tab === "test" && session?.stage === "run"));
   // A redraw of the same screen (a sync, a logged use) keeps the panels the person opened.
   const panel = (d) => d.id || d.className;
   const open = renderedTab === tab ? new Set([...$view.querySelectorAll("details[open]")].map(panel)) : new Set();
@@ -411,9 +419,11 @@ function settingsHTML() {
         <button class="btn sm" data-export>Export backup</button>
         <label class="btn sm" style="margin:0">Import backup<input type="file" accept="application/json" data-import hidden></label>
         <span class="spacer"></span>
-        <button class="btn sm ghost" data-reset style="color:var(--accent)">Reset progress</button>
+        <button class="btn sm ghost" data-reset style="color:var(--accent)">Reset course progress</button>
       </div>
-      <p class="small muted" style="margin:0">Progress is saved on this device${accountsOn() ? ", and in your account when you sign in (below)" : ""}. Export now and then to keep a copy.</p>
+      <p class="small muted" style="margin:0">Course progress is saved on this device${accountsOn() ? ", and in your account when you sign in (below)" : ""}. Export now and then to keep a copy.</p>
+      <p class="small muted" style="margin:0">Your notebook, One more turn marks and Listening room choices and notes stay in this browser. Course backups, sync and resets leave them out.</p>
+      <div><button class="btn sm ghost" data-clear-practice style="color:var(--accent)">Clear scene marks and listening data</button></div>
     </div>
   </section>`;
 }
@@ -502,6 +512,14 @@ function viewLearn() {
   <div class="modes">
     ${modeHTML("words", "Notebook", "Questions & notes", 'data-book=""')}
     ${modeHTML("listen", "Hands-free", "Listen & repeat", "data-walk")}
+    <a class="mode m-shadow" href="practice/speak.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v9H9l-5 4zM19 8h2v13l-5-4h-5"/></svg>
+      <b>One more turn</b><span>Answer out loud</span>
+    </a>
+    <a class="mode m-review" href="practice/listen.html">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4-9v14m5-12v10m5-14v18m4-11v4"/></svg>
+      <b>Listening room</b><span>Compare voices</span>
+    </a>
     ${modeHTML("blind", "Blind Ear", "No choices · decode", `data-go="blind"`)}
     ${modeHTML("reflex", "Konbini Reflex", `${REFLEX_SCENARIOS.length} real counters`, `data-go="reflex"`)}
     ${modeHTML("review", "Review", due ? `${due} due` : "All caught up", `data-go="review"`)}
@@ -1144,6 +1162,69 @@ function viewReflex() {
   </div>`;
 }
 
+// ------------------------------------------------------------------ PHRASE WALL
+function updateWallLink() {
+  const hash = tab === "wall" ? wallLink(session.scene) : tab === "learn" ? "#practice" : "";
+  if (location.hash === hash) return;
+  // Some embedded browsers prohibit address changes. Practice still works.
+  try { history.replaceState(history.state, "", location.href.split("#")[0] + hash); } catch {}
+}
+
+function wallChange(el) {
+  const s = session;
+  if (el.id === "wall-scene") {
+    stopAudio();
+    s.scene = s.scenes[el.selectedIndex];
+    updateWallLink();
+  } else if (el.id === "wall-recall") s.recall = el.checked;
+  else if ("wallPair" in el.dataset) s.scene.pairs[el.dataset.wallPair].included = el.checked;
+  else return;
+  render();
+  document.getElementById(el.id)?.focus({ preventScroll: true });
+  announce($view.querySelector(".wall-count").textContent);
+}
+
+// A button can be inside the viewport but behind the fixed tabs. Scroll
+// the words with their control, respecting the wall's safe-area padding.
+$view.addEventListener("focusin", ({ target }) => {
+  if (!target.matches(".wall :focus-visible")) return;
+  const row = target.closest(".wall-line, .wall-check") || target;
+  row.scrollIntoView({ block: "nearest", inline: "nearest" });
+});
+
+async function playWall(phrase, rate) {
+  const old = $view.querySelector("[data-wall-audio]:not(:empty)");
+  if (old) old.textContent = "";
+  const playing = speak(phrase, { rate });
+  const request = playbackId;
+  if (await playing || request !== playbackId) return;
+  const status = $view.querySelector(`[data-wall-audio="${phrase.id}"]`);
+  if (status) {
+    status.textContent = "Audio unavailable. Check your connection and replay.";
+    announce(status.textContent);
+  }
+}
+
+function wallAct(d) {
+  const s = session;
+  if ("wallPlay" in d) return playWall(s.scene.pairs[d.wallPlay][d.side]);
+  if ("wallPrint" in d) {
+    stopAudio();
+    return window.print();
+  }
+  const turn = s.queue?.[s.i];
+  if ("wallReplay" in d) return playWall(turn.cue);
+  if ("wallSlow" in d) return playWall(turn.cue, SLOW_RATE);
+  if ("wallAnswer" in d) return playWall(turn.reply);
+  if (d.wallStep) {
+    const line = wallStep(s, d.wallStep);
+    go("wall", { session: s });
+    if (line) playWall(line);
+    if (s.revealed) $view.querySelector('[data-wall-step="next"]').scrollIntoView({ block: "nearest" });
+    if (!s.queue) $view.querySelector('[data-wall-step="start"]').focus({ preventScroll: true });
+  }
+}
+
 // ------------------------------------------------------------------ REAL LIFE (bailout sheet + log + word catcher)
 function viewLife() {
   const learnedSpeak = [...items.values()].filter((it) => it.list === "speak" && state.cards[it.id]);
@@ -1151,7 +1232,13 @@ function viewLife() {
   const recent = [...state.used].reverse().slice(0, 8);
   return `
   <h2>Real life</h2>
-  <p class="sub">Emergency lines when everything turns into a blur, plus your real-world phrase log.</p>
+  <p class="sub">Practise a conversation, get unstuck or log a phrase you used.</p>
+
+  <button class="btn wall-link" data-go="wall">
+    <svg viewBox="0 0 32 34" aria-hidden="true"><path d="M5 2h16l6 6v24H5zM21 2v7h6M10 14h12M10 20h12M10 26h7"/></svg>
+    <span><b>Phrase wall</b><span>Listen, reply and print a sheet</span></span>
+    <span aria-hidden="true">→</span>
+  </button>
 
   <section class="card stack bailout-card">
     <div class="row">
@@ -1261,7 +1348,9 @@ $view.addEventListener("click", (e) => {
     return;
   }
   if (d.account) return handleAccountAct(d.account);
+  if (d.go === "wall") return go("wall", { session: createWall(items) });
   if (d.go) return go(d.go);
+  if (tab === "wall") return wallAct(d);
   if (d.play) return speak(itemOf(d.play));
   if (d.playSlow) {
     if (tab === "blind" && session?.queue) { session.usedSlow = true; render(); }
@@ -1427,8 +1516,14 @@ $view.addEventListener("click", (e) => {
   if (d.setDir) { state.settings.direction = d.setDir; state.settingsAt = Date.now(); save(); render(); return; }
   if ("testVoice" in d) { speak({ id: "b23-01", audio: "audio/b23-01.mp3", ja: "おつかれさまです。" }).then((ok) => { if (!ok) toast("No Japanese voice played. See the tip above."); }); return; }
   if ("export" in d) return exportBackup();
+  if ("clearPractice" in d) {
+    if (!confirm("Clear One more turn marks and settings, plus Listening room choices and notes for every pack in this browser? Your course and notebook will stay.")) return;
+    try { clearPractice(); toast("Scene marks and listening data cleared."); }
+    catch { toast("Couldn’t clear all practice data. Check browser storage and try again."); }
+    return;
+  }
   if ("reset" in d) {
-    if (!confirm(`Erase all progress on this device? Export a backup first to keep your progress. Your notebook will stay in this browser.${resetNote()}`)) return;
+    if (!confirm(`Erase course progress on this device? Export a backup first to keep it. Your notebook, One more turn and Listening room data will stay.${resetNote()}`)) return;
     try { resetLocalProgress(); go("home"); toast("Reset."); }
     catch (err) { toast(err.message); }
     return;
@@ -1442,6 +1537,7 @@ $view.addEventListener("input", (e) => {
 
 $view.addEventListener("change", (e) => {
   const el = e.target;
+  if (tab === "wall") return wallChange(el);
   if (el.dataset.set) {
     const k = el.dataset.set;
     state.settings[k] = k === "voice" ? el.value : Number(el.value) || blank().settings[k];
@@ -1485,7 +1581,7 @@ async function importBackup(file) {
     toast("Progress changed. Reload and check it before restoring a backup.");
     return;
   }
-  if (!confirm("Replace the progress on this device with this backup?")) return;
+  if (!confirm("Replace the course progress on this device with this backup?")) return;
   // Never expose a replacement to auto-sync if storage refused the restore.
   if (accountStale()) { toast("Reload and check your account before restoring a backup."); return; }
   try { storeProgress(next); }
@@ -1526,7 +1622,15 @@ setAccountHooks({
   if (signInHash) history.replaceState(null, "", location.pathname + location.search);
   try { await loadContent(); }
   catch { $view.innerHTML = `<div class="card empty"><b>Couldn't load the phrases</b>Check your connection and reload.</div>`; return; }
-  go(signInHash ? "settings" : "home"); // the sign-in result shows in the Account panel
+  const visitWall = () => go("wall", { session: createWall(items, location.hash) });
+  if (!signInHash && isWallLink(location.hash)) visitWall();
+  else if (!signInHash && location.hash === "#practice") go("learn");
+  else go(signInHash ? "settings" : "home"); // the sign-in result shows in the Account panel
+  window.addEventListener("hashchange", () => {
+    if (isWallLink(location.hash)) visitWall();
+    else if (location.hash === "#practice") go("learn");
+    else if (!location.hash && tab === "wall") go("life");
+  });
   if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
   if (signInHash) await acceptSignInLink(signInHash);
   accountAutoSync();

@@ -9,7 +9,7 @@ status: current
 
 ## Overview
 
-Nihongo Ears is a personal Japanese speaking and listening trainer: an installable, offline-capable web app (PWA) built for a phone. Everything the learner sees is romaji; audio uses MP3 recordings with a Japanese text-to-speech fallback. Phrases ship in a JSON file, and progress is kept in the browser on the device. Signing in (optional, invite only) also keeps it in the learner's account on the owner's shared backend, synced record by record ([accounts.md](accounts.md)). There is no build step: the repo is the website.
+Nihongo Ears is a personal Japanese speaking and listening trainer: an installable, offline-capable web app (PWA) built for a phone. Everything the learner sees is romaji; audio uses MP3 recordings with a Japanese text-to-speech fallback. Phrases ship in a JSON file, and progress is kept in the browser on the device. Signing in (optional, invite only) also keeps it in the learner's account on the owner's shared backend, synced record by record ([accounts.md](accounts.md)). Pages publishes selected static files without a compile step.
 
 ## System Overview
 
@@ -19,7 +19,7 @@ Nihongo Ears is a personal Japanese speaking and listening trainer: an installab
 | App logic | `app.js` | Loads phrases, keeps progress, drives the voice, renders every section. See [frontend.md](frontend.md) |
 | Daily rules | `daily.js`, `backup.js` | Pure modules (no DOM): spaced repetition, streak, the daily session builder, milestones and mission; progress defaults and backup validation. See [frontend.md](frontend.md#daily-session) |
 | Practice | `placement.js`, `reflex.js` | Level tests, Blind Ear, counter drills, bailout lines and [restaurant practice](frontend.md#restaurant-practice) |
-| Study tools | `notebook.js`, `walk.js` | [Device-only notebook, lesson lookup and hands-free playback](frontend.md#notebook-and-hands-free) |
+| Study tools | `notebook.js`, `walk.js`, `wall.js` | [Device-only notebook, lesson lookup and hands-free playback](frontend.md#notebook-and-hands-free), [phrase wall](frontend.md#phrase-wall) |
 | Phrase content | `content.json`, `audio/` | Batches of phrases and their recordings. See [frontend.md](frontend.md#content) |
 | Accounts | `account.js`, `account-view.js`, `account-config.js` | Email-code sign-in and progress sync with the owner's Supabase project. See [accounts.md](accounts.md) |
 | Styles | `styles.css` | Color tokens (light + dark), layout, components. See [design-system.md](design-system.md) |
@@ -42,6 +42,9 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 ├── placement.js           level tests
 ├── notebook.js            local questions, notes and tutor replies
 ├── walk.js                hands-free lesson playback
+├── wall.js                everyday listening pairs and printable sheets
+├── practice/              One more turn and Listening room
+├── print/                 Study and Recall PDF sheets
 ├── reflex.js              listening and conversation drills
 ├── audio/                 recorded phrases
 ├── content.json           phrase batches
@@ -50,7 +53,7 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 ├── manifest.webmanifest   install metadata
 ├── icons/                 app icons (svg + png sizes)
 ├── scripts/               fast repo check, account config rules, set-account
-├── tests/                 unit tests (node --test)
+├── tests/                 Node tests and Python voice exporter tests
 ├── docs/                  this documentation
 ├── AGENTS.md              agent orientation (CLAUDE.md links to it)
 └── README.md              public face
@@ -70,10 +73,11 @@ How they relate: `index.html` loads `styles.css` and `app.js` (as a module, whic
 | Doc | Scope |
 |-----|-------|
 | [Accounts](accounts.md) | Sign-in, what syncs, the merge, erase / delete / sign out |
-| [Frontend](frontend.md) | Tabs and screens (Today hero, Practice hub, word list, Settings), the daily session, streak, state shape, content format, audio, spaced repetition, backup |
+| [Frontend](frontend.md) | Tabs and screens (Today hero, Practice hub, conversation and listening pages, phrase wall, word list, Settings), the daily session, streak, state shape, content format, audio, spaced repetition, backup |
 | [Phone UI specification](DESIGN.md) | Palette, typography, motion and interaction constraints |
 | [worklog/](worklog/) | Release notes by PR |
 | [Design System](design-system.md) | Color tokens, type, components, voice of the copy |
+| [Local voice comparison](voice-trial.md) | Compare supplied recordings or a cached Japanese voice against course audio without replacing a lesson |
 | [Local Development](local-dev.md) | Running it locally, checking changes, gotchas (exact commands: `.claude/test-manifest.json`) |
 | [Deployment](deployment.md) | GitHub Pages, the service worker cache, release behavior |
 | [docsic.json](docsic.json) | Machine-read release facts (not a document) |
@@ -87,6 +91,6 @@ A single learner, on one device or several through an account: one daily session
 ## Limitations
 
 - Without signing in, progress never leaves the device unless the learner exports it; clearing site data or switching phones loses it without a backup.
-- Recordings are not part of the offline shell. Without a cached recording, ordinary practice can use the device voice; Hands-free needs a connection.
+- The [offline cache](deployment.md#how-updates-reach-learners) includes the listening pack and attempts to save selected recordings and PDFs. Without a cached recording, ordinary practice can use the device voice; Hands-free needs a connection.
 - Romaji hides pitch accent; the app relies on the learner copying the audio.
 - No automated UI tests; CI runs the fast check and the unit tests.
