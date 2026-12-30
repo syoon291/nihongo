@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-02",
+  "updated": "2026-12-30",
   "stacks": [
     {
       "name": "check",
@@ -12,6 +12,11 @@
         "app.js",
         "notebook.js",
         "walk.js",
+        "wall.js",
+        "practice/**",
+        "print/**",
+        "audio/**",
+        "reflex.js",
         "backup.js",
         "daily.js",
         "account.js",
@@ -39,6 +44,11 @@
         "account.js",
         "notebook.js",
         "walk.js",
+        "wall.js",
+        "practice/**",
+        "print/**",
+        "audio/**",
+        "reflex.js",
         "backup.js",
         "daily.js",
         "scripts/account-rules.mjs",
@@ -53,15 +63,19 @@
     "default": 8000
   },
   "devServer": {
-    "command": "python3 -m http.server {port}",
+    "command": "python3 -m http.server {port} --bind 127.0.0.1",
     "port": "{port}",
-    "baseUrl": "http://localhost:{port}"
+    "baseUrl": "http://127.0.0.1:{port}"
   },
   "routes": {
     "key": [
-      "/"
+      "/",
+      "/#practice",
+      "/#wall",
+      "/practice/speak.html",
+      "/practice/listen.html"
     ],
     "skip": []
   },
-  "notes": "No build and no dependencies: a fresh worktree needs no setup. The app is one page; its sections (Today, Practice, Real life) are tabs in the bottom bar, not URLs; Settings opens from a header button; the daily session opens from Today; review, shadowing, listening practice and the word list open from Practice. Progress lives in the browser's localStorage under the key nihongo.v1 (the account sign-in under nihongo.account, the device id under nihongo.device), so a browser test starts from an empty profile. Accounts: the Account panel on the Settings screen (header button) talks to the owner's Supabase project (account-config.js); a browser test must never sign in for real: mock the project's origin (POST /auth/v1/otp, /auth/v1/verify, GET /rest/v1/records, POST /rest/v1/rpc/push). The service worker registers only over https, so it never runs on localhost. Audio is the browser's Japanese speech voice: a headless browser usually has none, which the app handles (no sound, a hint in Settings). CI is the Pages workflow (.github/workflows/pages.yml): it runs the check and the unit tests on every PR and on main before deploying."
+  "notes": "No build and no dependencies: a fresh worktree needs no setup. The three main sections are tabs. Practice (#practice) links to One more turn and Listening room. Both work without accounts. Use synthetic local notes only. Settings opens from a header button; the daily session opens from Today; review, shadowing, listening practice and the word list open from Practice. Phrase wall opens from Real life and offers ungraded by-ear practice and one-page portrait printing. Progress lives in the browser's localStorage under the key nihongo.v1 (the account sign-in under nihongo.account, the device id under nihongo.device), so a browser test starts from an empty profile. Accounts: the Account panel on the Settings screen (header button) talks to the owner's Supabase project (account-config.js); a browser test must never sign in for real: mock the project's origin (POST /auth/v1/otp, /auth/v1/verify, GET /rest/v1/records, POST /rest/v1/rpc/push). The service worker registers only over https, so it never runs on localhost. Audio uses local recordings with a Japanese device voice fallback. A headless browser may have no fallback voice. CI is the Pages workflow (.github/workflows/pages.yml): it runs the check and the unit tests on every PR and on main before deploying."
 }

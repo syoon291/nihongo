@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; media-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="../icons/icon.svg">
+  <title>One more turn · Nihongo Ears</title>
+  <meta name="theme-color" content="#f7f3ec" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16130f" media="(prefers-color-scheme: dark)">
+  <link rel="stylesheet" href="../styles.css">
+  <link rel="stylesheet" href="common.css">
+  <link rel="stylesheet" href="speak.css">
+  <script type="module" src="speak.js"></script>
+</head>
+<body>
+  <header class="mast">
+    <a class="back" href="../#practice">← Practice</a>
+    <a class="back" href="listen.html">Listening room →</a>
+  </header>
+  <main>
+    <header class="intro no-print">
+      <h1>One more turn</h1>
+      <label>Situation
+        <select id="scene"></select>
+      </label>
+    </header>
+    <noscript>Enable JavaScript to practise these conversations.</noscript>
+    <p id="storage" role="status" class="notice no-print"></p>
+    <div class="bench no-print">
+      <section class="page" aria-label="Conversation practice">
+        <div class="tools">
+          <p id="count" class="folio"></p>
+          <label id="pace">Speed
+            <select id="speed">
+              <option value="0.75">0.75×</option>
+              <option value="0.9">0.9×</option>
+              <option value="1">1×</option>
+              <option value="1.15">1.15×</option>
+            </select>
+          </label>
+        </div>
+        <p id="setting"></p>
+        <div id="exercise">
+          <p class="folio" id="phase"></p>
+          <h2 id="goal" tabindex="-1"></h2>
+          <div class="actions" id="controls">
+            <button type="button" id="both" class="primary">Hear both sides</button>
+            <button type="button" id="prompt">Hear prompt</button>
+            <button type="button" id="response">Hear reply</button>
+          </div>
+          <p id="status" role="status"></p>
+          <details id="transcript">
+            <summary id="read">Read both lines</summary>
+            <div id="dialogue"></div>
+          </details>
+          <div id="comparison" hidden>
+            <div id="answer"></div>
+            <p id="tip"></p>
+            <fieldset>
+              <legend id="question" tabindex="-1"></legend>
+              <div class="actions">
+                <button class="primary" id="ready">Yes, next →</button>
+                <button id="later">Review later →</button>
+                <button id="retry">Try again</button>
+              </div>
+            </fieldset>
+          </div>
+          <button type="button" id="advance">Change one detail →</button>
+        </div>
+        <div id="finish" hidden>
+          <h2 id="result" tabindex="-1" aria-describedby="result-detail"></h2>
+          <p id="result-detail"></p>
+          <div class="actions">
+            <button id="retry-round" hidden></button>
+            <button id="swap">Swap the goals</button>
+            <button id="next">Next scene →</button>
+            <button id="again">Repeat</button>
+          </div>
+          <div id="extra">
+            <p class="folio">One more thing to say</p>
+            <h3 id="extra-goal"></h3>
+            <details id="extra-details">
+              <summary>See one way to say it</summary>
+              <div id="extra-line"></div>
+              <button id="extra-play">Hear the line</button>
+            </details>
+          </div>
+        </div>
+        <p id="problem" role="alert"></p>
+      </section>
+      <aside aria-label="Practice options">
+        <h3>Across all scenes</h3>
+        <p id="progress-label"></p>
+        <progress id="progress" aria-labelledby="progress-label"></progress>
+        <div class="actions">
+          <button id="review">Review missed</button>
+          <button id="return" hidden>Back to scene</button>
+        </div>
+        <label id="direct-label"><input id="direct" type="checkbox"> Skip the model reply</label>
+        <p>Say your answer aloud. Check whether you got the idea across. No microphone or automatic score.</p>
+        <div class="reference">
+          <button id="reference" aria-expanded="false" aria-controls="sheet">Pocket reference</button>
+          <button id="print">Print this scene</button>
+        </div>
+      </aside>
+    </div>
+    <section id="sheet" class="folded" aria-label="Scene reference" tabindex="-1"></section>
+  </main>
+</body>
+</html>

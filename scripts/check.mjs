@@ -2,13 +2,15 @@
 // well formed, and every file the service worker precaches exists.
 // Run from the repo root with Node 18+.
 import { readFileSync, existsSync } from "node:fs";
+import { posix } from "node:path";
 import { execFileSync } from "node:child_process";
 import { accountConfigProblem, connectFor } from "./account-rules.mjs";
 
 const fail = (msg) => { console.error(`check failed: ${msg}`); process.exit(1); };
 
 // The app's modules load as ES modules; sw.js is a classic service worker script.
-const MODULES = ["app.js", "notebook.js", "walk.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js"];
+const MODULES = ["app.js", "notebook.js", "walk.js", "wall.js", "backup.js", "daily.js", "placement.js", "reflex.js", "account.js", "account-view.js", "account-config.js",
+  "practice/storage.js", "practice/voice.js", "practice/playback.js", "practice/trial.js", "practice/speak.js", "practice/conversations.js", "practice/rehearsal.js"];
 for (const [f, args] of [...MODULES.map((m) => [m, ["--input-type=module"]]), ["sw.js", []]]) {
   try { execFileSync(process.execPath, ["--check", ...args], { input: readFileSync(f), stdio: ["pipe", "pipe", "pipe"] }); }
   catch (e) { fail(`${f} does not parse\n${e.stderr}`); }
@@ -35,9 +37,12 @@ for (const b of data.batches) {
 
 const shell = readFileSync("sw.js", "utf8").match(/const SHELL = (\[[^\]]*\])/);
 if (!shell) fail("could not find the SHELL list in sw.js");
-const shellFiles = JSON.parse(shell[1]);
+const media = readFileSync("sw.js", "utf8").match(/const MEDIA = (\[[^\]]*\])/);
+if (!media) fail("could not find the MEDIA list in sw.js");
+const shellFiles = [...JSON.parse(shell[1]), ...JSON.parse(media[1])];
+for (const file of MODULES) if (!shellFiles.includes(file)) fail(`${file} is missing from the offline shell`);
 for (const f of shellFiles) if (f !== "./" && !existsSync(f)) fail(`sw.js precaches ${f}, which does not exist`);
-for (const m of MODULES) for (const [, f] of readFileSync(m, "utf8").matchAll(/from\s*["']\.\/([^"']+)["']/g)) if (!shellFiles.includes(f)) fail(`${m} imports ${f}, but sw.js does not precache it`);
+for (const m of MODULES) for (const [, f] of readFileSync(m, "utf8").matchAll(/from\s*["']\.\/([^"']+)["']/g)) if (!shellFiles.includes(posix.join(posix.dirname(m), f))) fail(`${m} imports ${f}, but sw.js does not precache it`);
 
 // The Pages workflow copies an explicit file list into the site: every precached file must be in it.
 const wf = readFileSync(".github/workflows/pages.yml", "utf8").match(/cp -R ([^\n]*) _site\//);

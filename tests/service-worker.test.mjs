@@ -82,8 +82,8 @@ function worker({ fetch = async () => { throw new Error("offline"); }, timers = 
       await dispatch("activate");
       assert.ok(claimed);
     },
-    request(path, { mode = "cors", method = "GET" } = {}) {
-      return dispatch("fetch", { url: url(path), mode, method });
+    request(path, { mode = "cors", method = "GET", headers = {} } = {}) {
+      return dispatch("fetch", { url: url(path), mode, method, headers: new Headers(headers) });
     },
   };
 }
@@ -92,7 +92,7 @@ test("install reloads the shell into a new numbered Nihongo cache", async () => 
   const sw = worker();
   const current = await sw.install();
   assert.match(current, /^nihongo-v\d+$/);
-  assert.ok(Number(current.slice("nihongo-v".length)) > 14);
+  assert.ok(Number(current.slice("nihongo-v".length)) > 16);
   const shell = sw.stores.get(current);
   for (const file of ["./", "index.html", "app.js", "notebook.js", "walk.js", "content.json"]) {
     assert.ok(shell.has(url(file)), file);
@@ -193,4 +193,26 @@ test("a slow GET aborts after 2.5 seconds and falls back to the active cache", a
   const { result } = await sw.request("app.js");
   assert.equal(scheduledMs, 2500);
   assert.equal(await result.text(), "shell:" + url("app.js"));
+});
+
+test("offline media requests support Safari probes, seeks, suffixes and invalid ranges", async () => {
+  const sw = worker();
+  await sw.install();
+  for (const path of ["audio/rx-02.mp3", "print/asking-for-help-study-A4.pdf"]) {
+    const full = "shell:" + url(path);
+    for (const [range, start, end] of [["0-1", 0, 1], ["4-", 4, full.length - 1],
+      ["-3", full.length - 3, full.length - 1], ["2-99999", 2, full.length - 1]]) {
+      const { result } = await sw.request(path, { headers: { Range: "bytes=" + range } });
+      assert.equal(result.status, 206);
+      assert.equal(result.headers.get("Content-Range"), `bytes ${start}-${end}/${full.length}`);
+      assert.equal(result.headers.get("Content-Length"), String(end - start + 1));
+      assert.equal(await result.text(), full.slice(start, end + 1));
+    }
+    for (const range of ["5-1", "-0", "99999-"]) {
+      const { result } = await sw.request(path, { headers: { range: "bytes=" + range } });
+      assert.equal(result.status, 416);
+      assert.equal(result.headers.get("Content-Range"), "bytes */" + full.length);
+    }
+    assert.equal(await (await sw.request(path)).result.text(), full);
+  }
 });

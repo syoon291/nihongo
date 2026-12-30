@@ -1,0 +1,36 @@
+/* Keep Practice on the same paper, type and button colours as the course. */
+:root {
+  --round: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+body { padding-bottom: calc(24px + env(safe-area-inset-bottom)); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+h1, h2, h3, p, fieldset { margin: 0; }
+h1 { font-size: clamp(1.9rem, 5vw, 2.35rem); line-height: 1.12; letter-spacing: -.025em; font-weight: 800; }
+main, .mast { width: 100%; margin: 0 auto; padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left)); }
+.mast { max-width: 1000px; padding-top: calc(5px + env(safe-area-inset-top)); padding-bottom: 5px; display: flex; flex-wrap: wrap; gap: .25rem .75rem; justify-content: space-between; border-bottom: 1px solid var(--line); }
+body:has(#trial) .mast { max-width: 760px; }
+a { color: var(--accent); text-underline-offset: .2em; }
+.back { text-decoration: none; display: inline-flex; align-items: center; font-weight: 660; min-height: 44px; }
+.back:hover { text-decoration: underline; }
+.page, .press { box-shadow: var(--shadow); }
+button { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; min-width: 44px; max-width: 100%; border-radius: 16px; padding: .65rem .95rem; font-weight: 680; border: 1px solid var(--line); background: var(--surface-2); line-height: 1.25; }
+button.primary { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+button:disabled { opacity: .55; cursor: default; }
+button:enabled:hover { border-color: var(--accent); }
+button:enabled:active { box-shadow: inset 0 0 0 2px currentColor; }
+label { margin: 0; font-size: 1rem; }
+select, input, textarea { font-size: 1rem; max-width: 100%; min-height: 44px; }
+select { width: auto; padding-block: .55rem; }
+input[type=checkbox] { accent-color: var(--accent); width: 21px; height: 21px; min-height: 0; margin: 0; flex: none; }
+input::file-selector-button { min-height: 44px; font: inherit; }
+summary { min-height: 44px; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; scroll-margin-block: 20px; }
+@media (prefers-contrast: more) {
+  button, select, textarea { border-color: var(--ink); }
+}
+@media print {
+  :root { color-scheme: light; --ink: #111; --muted: #333; --bg: white; --surface: white; --accent: #8c221b; --line: #999; }
+  html, body { overflow: visible; }
+  body, main { min-height: 0; padding: 0; }
+  .mast, .no-print { display: none !important; }
+}

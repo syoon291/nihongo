@@ -33,6 +33,8 @@ Apple-native, audio-first, zero-dependency phone PWA design contract (`390×844`
 - **Tabular numerals:** `font-variant-numeric: tabular-nums` on streaks, ring counters, session counters, level-test KPIs, and lesson progress.
 - **Input floor:** `>= 16px` on all inputs/selects/textareas to prevent iOS Safari focus zoom; compact `<= 375px` lesson rows wrap secondary `.quiz` pills cleanly so `320×568` stays unclipped.
 
+- **Practice tiles:** Keep both columns shrinkable and allow link text to wrap inside each tile at the 320px phone floor.
+
 ## 3. Motion & Tactile Feedback
 
 - **Status messages** use the available width with a 16px gutter on each side, wrap at the card radius and stay for 5.2 seconds when longer than 50 characters. Short notices stay for 2.2 seconds.
